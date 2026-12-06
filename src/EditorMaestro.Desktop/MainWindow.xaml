@@ -1,0 +1,123 @@
+﻿<Window x:Class="EditorMaestro.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        Title="Editor Maestro" Height="650" Width="1000"
+        MinHeight="500" MinWidth="760">
+    <Grid Margin="20">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="280" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,18">
+            <TextBlock Text="Editor Maestro" FontSize="26" FontWeight="SemiBold" />
+            <TextBlock Text="Crea un proyecto y guarda tu borrador para retomarlo después."
+                       Margin="0,4,0,0" Foreground="DimGray" />
+        </StackPanel>
+
+        <Grid Grid.Row="1" Grid.Column="0" Margin="0,0,18,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <TextBlock Text="Mis proyectos" FontSize="18" FontWeight="SemiBold" />
+            <TextBox x:Name="ProjectNameBox" Grid.Row="1" Margin="0,12,0,8"
+                     Padding="8" ToolTip="Nombre del nuevo proyecto" />
+            <Button Grid.Row="2" Content="Crear proyecto" Padding="10,7"
+                    Click="CreateProject_Click" />
+            <ListBox x:Name="ProjectsList" Grid.Row="3" Margin="0,16,0,0"
+                     DisplayMemberPath="Name" SelectedValuePath="Id"
+                     SelectionChanged="ProjectsList_SelectionChanged" />
+        </Grid>
+
+        <Grid Grid.Row="1" Grid.Column="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition x:Name="ReferencePaneColumn" Width="340" />
+            </Grid.ColumnDefinitions>
+
+            <Grid Grid.Column="0" Margin="12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="CurrentProjectName" Text="Crea o selecciona un proyecto"
+                               FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Button x:Name="ToggleReferencePaneButton" Grid.Column="1"
+                            Content="Ocultar tomos" Padding="10,6"
+                            Click="ToggleReferencePaneButton_Click" />
+                </Grid>
+                <TextBox x:Name="DraftTextBox" Grid.Row="1" Padding="10"
+                         AcceptsReturn="True" AcceptsTab="True"
+                         VerticalScrollBarVisibility="Auto"
+                         HorizontalScrollBarVisibility="Disabled"
+                         TextWrapping="Wrap" IsEnabled="False" FontSize="15"
+                         SpellCheck.IsEnabled="True" xml:lang="es-MX"
+                         TextChanged="DraftTextBox_TextChanged"
+                         ToolTip="Las palabras subrayadas pueden revisarse con clic derecho." />
+                <Grid Grid.Row="2" Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="110" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="StatusText" VerticalAlignment="Center"
+                               Foreground="DimGray" />
+                    <ProgressBar x:Name="SaveProgress" Grid.Column="1" Height="8"
+                                 Margin="8,0" IsIndeterminate="True"
+                                 Visibility="Collapsed" />
+                    <Button x:Name="SaveButton" Grid.Column="2"
+                            Content="Guardar avance" Padding="14,8"
+                            IsEnabled="False" Click="SaveButton_Click" />
+                </Grid>
+            </Grid>
+
+            <Border x:Name="ReferencePane" Grid.Column="1" Margin="0,12,12,12"
+                    Padding="10" BorderBrush="#B8BEC8" BorderThickness="1"
+                    CornerRadius="6">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="160" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="Tomos de referencia" FontSize="17"
+                               FontWeight="SemiBold" Margin="0,0,0,10" />
+                    <WrapPanel Grid.Row="1" Margin="0,0,0,10">
+                        <Button x:Name="ImportReferenceButton" Content="Importar"
+                                Padding="10,6" Margin="0,0,8,0"
+                                Click="ImportReferenceButton_Click" IsEnabled="False" />
+                        <Button x:Name="ReimportReferenceButton" Content="Reimportar tomo"
+                                Padding="10,6" Click="ReimportReferenceButton_Click"
+                                IsEnabled="False" />
+                    </WrapPanel>
+                    <ListBox x:Name="ReferenceDocumentsList" Grid.Row="2" Margin="0,0,0,10"
+                             DisplayMemberPath="OriginalFileName"
+                             SelectionChanged="ReferenceDocumentsList_SelectionChanged" />
+                    <TextBox x:Name="ReferencePreviewBox" Grid.Row="3" Padding="8"
+                             IsReadOnly="True" AcceptsReturn="True"
+                             VerticalScrollBarVisibility="Auto"
+                             HorizontalScrollBarVisibility="Auto"
+                             TextWrapping="Wrap" />
+                    <TextBlock x:Name="ReferenceStatusText" Grid.Row="4" Margin="0,8,0,0"
+                               Foreground="DimGray" Text="Selecciona un proyecto para añadir tomos." />
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

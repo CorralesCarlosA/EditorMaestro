@@ -1,0 +1,18 @@
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Infrastructure\bin\Debug\net10.0\EditorMaestro.Infrastructure.deps.json
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Infrastructure\bin\Debug\net10.0\EditorMaestro.Infrastructure.dll
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Infrastructure\bin\Debug\net10.0\EditorMaestro.Infrastructure.pdb
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Infrastructure\bin\Debug\net10.0\EditorMaestro.Core.dll
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Infrastructure\bin\Debug\net10.0\EditorMaestro.Core.pdb
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Infrastructure\obj\Debug\net10.0\EditorMaestro.Infrastructure.csproj.AssemblyReference.cache
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Infrastructure\obj\Debug\net10.0\EditorMaestro.Infrastructure.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Infrastructure\obj\Debug\net10.0\EditorMaestro.Infrastructure.AssemblyInfoInputs.cache
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Infrastructure\obj\Debug\net10.0\EditorMaestro.Infrastructure.AssemblyInfo.cs
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Infrastructure\obj\Debug\net10.0\EditorMaestro.Infrastructure.csproj.CoreCompileInputs.cache
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Infrastructure\obj\Debug\net10.0\EditorMa.17C4CD1E.Up2Date
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Infrastructure\obj\Debug\net10.0\EditorMaestro.Infrastructure.dll
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Infrastructure\obj\Debug\net10.0\refint\EditorMaestro.Infrastructure.dll
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Infrastructure\obj\Debug\net10.0\EditorMaestro.Infrastructure.pdb
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Infrastructure\obj\Debug\net10.0\ref\EditorMaestro.Infrastructure.dll
+C:\Users\carlo\Documents\Codex\EditorMaestroBuildCheck\bin\Debug\net10.0\EditorMaestro.Infrastructure.deps.json
+C:\Users\carlo\Documents\Codex\EditorMaestroBuildCheck\bin\Debug\net10.0\EditorMaestro.Infrastructure.dll
+C:\Users\carlo\Documents\Codex\EditorMaestroBuildCheck\bin\Debug\net10.0\EditorMaestro.Infrastructure.pdb

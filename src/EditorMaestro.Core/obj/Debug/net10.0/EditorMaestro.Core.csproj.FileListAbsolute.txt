@@ -1,0 +1,14 @@
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Core\bin\Debug\net10.0\EditorMaestro.Core.deps.json
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Core\bin\Debug\net10.0\EditorMaestro.Core.dll
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Core\bin\Debug\net10.0\EditorMaestro.Core.pdb
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Core\obj\Debug\net10.0\EditorMaestro.Core.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Core\obj\Debug\net10.0\EditorMaestro.Core.AssemblyInfoInputs.cache
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Core\obj\Debug\net10.0\EditorMaestro.Core.AssemblyInfo.cs
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Core\obj\Debug\net10.0\EditorMaestro.Core.csproj.CoreCompileInputs.cache
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Core\obj\Debug\net10.0\EditorMaestro.Core.dll
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Core\obj\Debug\net10.0\refint\EditorMaestro.Core.dll
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Core\obj\Debug\net10.0\EditorMaestro.Core.pdb
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Core\obj\Debug\net10.0\ref\EditorMaestro.Core.dll
+C:\Users\carlo\Documents\Codex\EditorMaestroBuildCheck\bin\Debug\net10.0\EditorMaestro.Core.deps.json
+C:\Users\carlo\Documents\Codex\EditorMaestroBuildCheck\bin\Debug\net10.0\EditorMaestro.Core.dll
+C:\Users\carlo\Documents\Codex\EditorMaestroBuildCheck\bin\Debug\net10.0\EditorMaestro.Core.pdb

@@ -1,0 +1,10 @@
+Perfecto. Estas serán las necesidades iniciales de Editor Maestro:
+1. Abrir tomos de referencia en PDF o DOCX y conservar los originales.
+2. Revisar ortografía en los textos que escribas.
+3. Revisar continuidad y coherencia comparando lo escrito con la información de los tomos cargados, para señalar posibles contradicciones y mostrar de dónde provienen.
+4. Guardar el proyecto y sus avances para cerrarlo y retomarlo después.
+Para que la revisión narrativa sea útil, el programa debe tratar los tomos como material de referencia y presentar observaciones para que tú decidas si aceptarlas. No cambiará los originales por su cuenta. Los PDF con texto seleccionable son más sencillos de procesar; los escaneados pueden requerir reconocimiento de texto adicional.
+
+Propongo avanzar en etapas: primero guardar y reabrir un proyecto; después cargar y leer documentos; luego añadir corrección ortográfica y, por último, las revisiones de continuidad y coherencia. Así podremos comprobar cada parte mientras aprendemos.
+
+El siguiente paso es acordar qué debe guardar un proyecto: por ejemplo, los tomos importados, tus textos, notas y el punto donde dejaste de trabajar. Después elegimos cómo almacenarlo localmente; no hace falta configurar SQL Server todavía.
