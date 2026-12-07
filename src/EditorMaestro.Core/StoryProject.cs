@@ -11,4 +11,5 @@ public sealed class StoryProject
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
     public ICollection<ReferenceDocument> ReferenceDocuments { get; set; } = new List<ReferenceDocument>();
+    public ICollection<StoryChapter> Chapters { get; set; } = new List<StoryChapter>();
 }

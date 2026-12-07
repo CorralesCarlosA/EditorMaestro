@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("EditorMaestro.Core")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+e4be26fb74367187c3c1542d8a439c132fc22533")]
 [assembly: System.Reflection.AssemblyProductAttribute("EditorMaestro.Core")]
 [assembly: System.Reflection.AssemblyTitleAttribute("EditorMaestro.Core")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

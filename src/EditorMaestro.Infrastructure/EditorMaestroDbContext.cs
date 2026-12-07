@@ -7,6 +7,7 @@ public sealed class EditorMaestroDbContext(
     DbContextOptions<EditorMaestroDbContext> options) : DbContext(options)
 {
     public DbSet<StoryProject> Projects => Set<StoryProject>();
+    public DbSet<StoryChapter> Chapters => Set<StoryChapter>();
     public DbSet<ReferenceDocument> ReferenceDocuments => Set<ReferenceDocument>();
     public DbSet<ReferenceTextSegment> ReferenceTextSegments => Set<ReferenceTextSegment>();
 
@@ -20,6 +21,18 @@ public sealed class EditorMaestroDbContext(
         project.Property(item => item.DraftText).HasColumnType("nvarchar(max)").IsRequired();
         project.Property(item => item.CreatedAtUtc).HasColumnType("datetime2").IsRequired();
         project.Property(item => item.UpdatedAtUtc).HasColumnType("datetime2").IsRequired();
+        project.HasMany(item => item.Chapters)
+            .WithOne(item => item.Project)
+            .HasForeignKey(item => item.ProjectId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        var chapter = modelBuilder.Entity<StoryChapter>();
+        chapter.ToTable("StoryChapters");
+        chapter.HasKey(item => item.Id);
+        chapter.Property(item => item.Title).HasMaxLength(200).IsRequired();
+        chapter.Property(item => item.DraftText).HasColumnType("nvarchar(max)").IsRequired();
+        chapter.Property(item => item.UpdatedAtUtc).HasColumnType("datetime2").IsRequired();
+        chapter.HasIndex(item => new { item.ProjectId, item.Position }).IsUnique();
 
         var document = modelBuilder.Entity<ReferenceDocument>();
         document.ToTable("ReferenceDocuments");

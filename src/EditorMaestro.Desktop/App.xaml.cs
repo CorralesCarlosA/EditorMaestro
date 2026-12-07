@@ -27,9 +27,15 @@ public partial class App : Application
 
             var options = new DbContextOptionsBuilder<EditorMaestroDbContext>()
                 .UseSqlServer(connectionString).Options;
+            var localAiSettings = settings.RootElement.GetProperty("LocalAi");
+            var localAiClient = new OllamaLocalAiClient(
+                localAiSettings.GetProperty("RootPath").GetString()!,
+                localAiSettings.GetProperty("Model").GetString()!,
+                localAiSettings.GetProperty("BaseAddress").GetString()!,
+                localAiSettings.GetProperty("ContextSize").GetInt32());
             await using (var database = new EditorMaestroDbContext(options))
                 await DatabaseInitializer.InitializeAsync(database);
-            new MainWindow(options).Show();
+            new MainWindow(options, localAiClient).Show();
         }
         catch (Exception exception)
         {

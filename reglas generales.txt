@@ -7,4 +7,4 @@ Para que la revisión narrativa sea útil, el programa debe tratar los tomos com
 
 Propongo avanzar en etapas: primero guardar y reabrir un proyecto; después cargar y leer documentos; luego añadir corrección ortográfica y, por último, las revisiones de continuidad y coherencia. Así podremos comprobar cada parte mientras aprendemos.
 
-El siguiente paso es acordar qué debe guardar un proyecto: por ejemplo, los tomos importados, tus textos, notas y el punto donde dejaste de trabajar. Después elegimos cómo almacenarlo localmente; no hace falta configurar SQL Server todavía.
+El siguiente paso es acordar qué debe guardar un proyecto: por ejemplo, los tomos importados, tus textos, notas y el punto donde dejaste de trabajar. Después elegimos cómo almacenarlo localmente; no hace falta configurar SQL Server todavía. 

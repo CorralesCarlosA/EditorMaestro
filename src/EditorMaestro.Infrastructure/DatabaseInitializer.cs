@@ -46,6 +46,31 @@ public static class DatabaseInitializer
                 CREATE INDEX IX_ReferenceTextSegments_ReferenceDocumentId
                     ON dbo.ReferenceTextSegments(ReferenceDocumentId);
             END;
+
+            IF OBJECT_ID(N'dbo.StoryChapters', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.StoryChapters
+                (
+                    Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_StoryChapters PRIMARY KEY,
+                    ProjectId int NOT NULL,
+                    Title nvarchar(200) NOT NULL,
+                    Position int NOT NULL,
+                    DraftText nvarchar(max) NOT NULL,
+                    UpdatedAtUtc datetime2 NOT NULL,
+                    CONSTRAINT FK_StoryChapters_Projects_ProjectId
+                        FOREIGN KEY (ProjectId) REFERENCES dbo.Projects(Id) ON DELETE CASCADE
+                );
+                CREATE UNIQUE INDEX IX_StoryChapters_ProjectId_Position
+                    ON dbo.StoryChapters(ProjectId, Position);
+            END;
+
+            INSERT INTO dbo.StoryChapters(ProjectId, Title, Position, DraftText, UpdatedAtUtc)
+            SELECT project.Id, N'Capítulo 1', 1, project.DraftText, project.UpdatedAtUtc
+            FROM dbo.Projects AS project
+            WHERE NOT EXISTS
+            (
+                SELECT 1 FROM dbo.StoryChapters AS chapter WHERE chapter.ProjectId = project.Id
+            );
             """);
     }
 }

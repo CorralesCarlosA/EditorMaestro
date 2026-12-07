@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        Title="Editor Maestro" Height="650" Width="1000"
-        MinHeight="500" MinWidth="760">
+        Title="Editor Maestro" Height="820" Width="1360"
+        MinHeight="650" MinWidth="900">
     <Grid Margin="20">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="280" />
@@ -14,27 +14,59 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,18">
-            <TextBlock Text="Editor Maestro" FontSize="26" FontWeight="SemiBold" />
-            <TextBlock Text="Crea un proyecto y guarda tu borrador para retomarlo después."
-                       Margin="0,4,0,0" Foreground="DimGray" />
-        </StackPanel>
+        <Grid Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,18">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="Editor Maestro" FontSize="26" FontWeight="SemiBold" />
+                <TextBlock Text="Crea un proyecto y guarda tu borrador para retomarlo después."
+                           Margin="0,4,0,0" Foreground="DimGray" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="ReanalyzeContinuityButton" Content="Reanalizar continuidad"
+                        Padding="10,7" Margin="0,0,8,0" IsEnabled="False"
+                        Click="ReanalyzeContinuityButton_Click" />
+                <Button x:Name="TestLocalAiButton" Content="Probar IA local"
+                        Padding="10,7" Click="TestLocalAiButton_Click" />
+            </StackPanel>
+        </Grid>
 
         <Grid Grid.Row="1" Grid.Column="0" Margin="0,0,18,0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <TextBlock Text="Mis proyectos" FontSize="18" FontWeight="SemiBold" />
-            <TextBox x:Name="ProjectNameBox" Grid.Row="1" Margin="0,12,0,8"
-                     Padding="8" ToolTip="Nombre del nuevo proyecto" />
-            <Button Grid.Row="2" Content="Crear proyecto" Padding="10,7"
+            <TextBlock Text="Libro" FontSize="18" FontWeight="SemiBold" />
+            <ComboBox x:Name="ProjectsList" Grid.Row="1" Margin="0,8,0,10"
+                      DisplayMemberPath="Name" SelectedValuePath="Id"
+                      SelectionChanged="ProjectsList_SelectionChanged" />
+            <DockPanel Grid.Row="2" Margin="0,0,0,14">
+                <Button Content="Crear libro" Padding="8,6" DockPanel.Dock="Right"
                     Click="CreateProject_Click" />
-            <ListBox x:Name="ProjectsList" Grid.Row="3" Margin="0,16,0,0"
-                     DisplayMemberPath="Name" SelectedValuePath="Id"
-                     SelectionChanged="ProjectsList_SelectionChanged" />
+                <TextBox x:Name="ProjectNameBox" Padding="8" Margin="0,0,8,0"
+                         ToolTip="Nombre de un nuevo libro" />
+            </DockPanel>
+            <DockPanel Grid.Row="3">
+                <Button x:Name="RenameChapterButton" Content="Renombrar" Padding="8,5"
+                        DockPanel.Dock="Right" Click="RenameChapterButton_Click" IsEnabled="False" />
+                <TextBlock Text="Capítulos" FontSize="18" FontWeight="SemiBold"
+                           VerticalAlignment="Center" />
+            </DockPanel>
+            <DockPanel Grid.Row="4" Margin="0,8,0,8">
+                <Button x:Name="CreateChapterButton" Content="Añadir" Padding="8,6"
+                        DockPanel.Dock="Right" Click="CreateChapterButton_Click" IsEnabled="False" />
+                <TextBox x:Name="ChapterTitleBox" Padding="8" Margin="0,0,8,0"
+                         ToolTip="Título del nuevo capítulo" IsEnabled="False" />
+            </DockPanel>
+            <ListBox x:Name="ChaptersList" Grid.Row="5" Margin="0,4,0,0"
+                     DisplayMemberPath="Title"
+                     SelectionChanged="ChaptersList_SelectionChanged" />
         </Grid>
 
         <Grid Grid.Row="1" Grid.Column="1">
@@ -54,24 +86,42 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="CurrentProjectName" Text="Crea o selecciona un proyecto"
-                               FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="CurrentProjectName" Text="Selecciona un libro y capítulo"
+                                   FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Text="Borrador en formato libro · 6 × 9 pulgadas"
+                                   Margin="0,3,0,0" Foreground="DimGray" FontSize="12" />
+                    </StackPanel>
                     <Button x:Name="ToggleReferencePaneButton" Grid.Column="1"
                             Content="Ocultar tomos" Padding="10,6"
                             Click="ToggleReferencePaneButton_Click" />
                 </Grid>
-                <TextBox x:Name="DraftTextBox" Grid.Row="1" Padding="10"
-                         AcceptsReturn="True" AcceptsTab="True"
-                         VerticalScrollBarVisibility="Auto"
-                         HorizontalScrollBarVisibility="Disabled"
-                         TextWrapping="Wrap" IsEnabled="False" FontSize="15"
-                         SpellCheck.IsEnabled="True" xml:lang="es-MX"
-                         TextChanged="DraftTextBox_TextChanged"
-                         ToolTip="Las palabras subrayadas pueden revisarse con clic derecho." />
+                <ScrollViewer Grid.Row="1" Background="#ECEEF2"
+                              HorizontalScrollBarVisibility="Auto"
+                              VerticalScrollBarVisibility="Auto">
+                    <Border Width="576" Height="864" Margin="24"
+                            HorizontalAlignment="Center" VerticalAlignment="Top"
+                            Background="White" BorderBrush="#D5D8DE" BorderThickness="1"
+                            CornerRadius="2">
+                        <Grid Margin="68">
+                            <TextBox x:Name="DraftTextBox" Padding="0"
+                                     AcceptsReturn="True" AcceptsTab="True"
+                                     VerticalScrollBarVisibility="Auto"
+                                     HorizontalScrollBarVisibility="Disabled"
+                                     TextWrapping="Wrap" IsEnabled="False"
+                                     FontFamily="Georgia" FontSize="14.67"
+                                     TextAlignment="Justify"
+                                     SpellCheck.IsEnabled="True" xml:lang="es-MX"
+                                     TextChanged="DraftTextBox_TextChanged"
+                                     ToolTip="Las palabras subrayadas pueden revisarse con clic derecho." />
+                        </Grid>
+                    </Border>
+                </ScrollViewer>
                 <Grid Grid.Row="2" Margin="0,12,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="110" />
+                        <ColumnDefinition Width="90" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Name="StatusText" VerticalAlignment="Center"
@@ -79,7 +129,11 @@
                     <ProgressBar x:Name="SaveProgress" Grid.Column="1" Height="8"
                                  Margin="8,0" IsIndeterminate="True"
                                  Visibility="Collapsed" />
-                    <Button x:Name="SaveButton" Grid.Column="2"
+                    <Button x:Name="PreviewBookButton" Grid.Column="2"
+                            Content="Vista previa del libro" Padding="10,8"
+                            Margin="0,0,8,0" IsEnabled="False"
+                            Click="PreviewBookButton_Click" />
+                    <Button x:Name="SaveButton" Grid.Column="3"
                             Content="Guardar avance" Padding="14,8"
                             IsEnabled="False" Click="SaveButton_Click" />
                 </Grid>
@@ -105,6 +159,9 @@
                         <Button x:Name="ReimportReferenceButton" Content="Reimportar tomo"
                                 Padding="10,6" Click="ReimportReferenceButton_Click"
                                 IsEnabled="False" />
+                        <Button x:Name="DeleteReferenceButton" Content="Eliminar tomo"
+                                Padding="10,6" Margin="8,0,0,0"
+                                Click="DeleteReferenceButton_Click" IsEnabled="False" />
                     </WrapPanel>
                     <ListBox x:Name="ReferenceDocumentsList" Grid.Row="2" Margin="0,0,0,10"
                              DisplayMemberPath="OriginalFileName"
