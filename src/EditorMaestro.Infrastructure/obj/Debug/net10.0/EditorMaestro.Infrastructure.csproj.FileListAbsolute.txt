@@ -16,3 +16,4 @@ C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMae
 C:\Users\carlo\Documents\Codex\EditorMaestroBuildCheck\bin\Debug\net10.0\EditorMaestro.Infrastructure.deps.json
 C:\Users\carlo\Documents\Codex\EditorMaestroBuildCheck\bin\Debug\net10.0\EditorMaestro.Infrastructure.dll
 C:\Users\carlo\Documents\Codex\EditorMaestroBuildCheck\bin\Debug\net10.0\EditorMaestro.Infrastructure.pdb
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Infrastructure\obj\Debug\net10.0\EditorMaestro.Infrastructure.sourcelink.json

@@ -38,7 +38,7 @@ public sealed class OllamaLocalAiClient : IDisposable
             _model,
             new[] { new OllamaChatMessage("user", prompt) },
             Stream: false,
-            Options: new OllamaRequestOptions(Temperature: 0.1, NumContext: _contextSize));
+            Options: new OllamaRequestOptions(Temperature: 0.1, NumContext: _contextSize, NumPredict: 700));
 
         using var response = await _httpClient.PostAsJsonAsync("api/chat", request, cancellationToken);
         response.EnsureSuccessStatusCode();
@@ -193,7 +193,8 @@ public sealed class OllamaLocalAiClient : IDisposable
 
     private sealed record OllamaRequestOptions(
         [property: JsonPropertyName("temperature")] double Temperature,
-        [property: JsonPropertyName("num_ctx")] int NumContext);
+        [property: JsonPropertyName("num_ctx")] int NumContext,
+        [property: JsonPropertyName("num_predict")] int NumPredict);
 
     private sealed record OllamaChatResponse(
         [property: JsonPropertyName("message")] OllamaChatMessageResponse? Message);

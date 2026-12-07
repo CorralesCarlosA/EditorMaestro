@@ -94,3 +94,4 @@ C:\Users\carlo\Documents\Codex\EditorMaestroBuildCheck\bin\Debug\net10.0-windows
 C:\Users\carlo\Documents\Codex\EditorMaestroBuildCheck\bin\Debug\net10.0-windows\EditorMaestro.Desktop.runtimeconfig.json
 C:\Users\carlo\Documents\Codex\EditorMaestroBuildCheck\bin\Debug\net10.0-windows\EditorMaestro.Desktop.dll
 C:\Users\carlo\Documents\Codex\EditorMaestroBuildCheck\bin\Debug\net10.0-windows\EditorMaestro.Desktop.pdb
+C:\Users\carlo\OneDrive\Documentos\000FRANQUICIA 2D\EDITOR MAESTRO\src\EditorMaestro.Desktop\obj\Debug\net10.0-windows\EditorMaestro.Desktop.sourcelink.json

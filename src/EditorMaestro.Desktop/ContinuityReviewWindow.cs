@@ -34,26 +34,33 @@ internal sealed class ContinuityReviewWindow : Window
         DockPanel.SetDock(footer, Dock.Bottom);
         root.Children.Add(footer);
 
-        var content = new StackPanel();
+        var content = new Grid();
+        content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         DockPanel.SetDock(content, Dock.Top);
-        content.Children.Add(new TextBlock
+        var heading = new TextBlock
         {
             Text = $"Reanálisis de “{bookName}”",
             FontSize = 22,
             FontWeight = FontWeights.SemiBold
-        });
-        content.Children.Add(new TextBlock
+        };
+        content.Children.Add(heading);
+        var summary = new TextBlock
         {
             Text = $"Se revisaron {result.ParagraphsReviewed} párrafos en {result.ChunksReviewed} bloques. "
                 + "Los resultados son sugerencias para comprobar; la IA no modificó el borrador ni los tomos.",
             TextWrapping = TextWrapping.Wrap,
             Foreground = Brushes.DimGray,
             Margin = new Thickness(0, 6, 0, 16)
-        });
+        };
+        Grid.SetRow(summary, 1);
+        content.Children.Add(summary);
 
         if (result.Findings.Count == 0)
         {
-            content.Children.Add(new Border
+            var cleanResult = new Border
             {
                 Background = new SolidColorBrush(Color.FromRgb(235, 246, 238)),
                 BorderBrush = new SolidColorBrush(Color.FromRgb(169, 214, 180)),
@@ -66,16 +73,21 @@ internal sealed class ContinuityReviewWindow : Window
                     TextWrapping = TextWrapping.Wrap,
                     Foreground = new SolidColorBrush(Color.FromRgb(35, 106, 55))
                 }
-            });
+            };
+            Grid.SetRow(cleanResult, 2);
+            Grid.SetRowSpan(cleanResult, 2);
+            content.Children.Add(cleanResult);
         }
         else
         {
-            content.Children.Add(new TextBlock
+            var count = new TextBlock
             {
                 Text = $"Hallazgos para revisar: {result.Findings.Count}",
                 FontWeight = FontWeights.SemiBold,
                 Margin = new Thickness(0, 0, 0, 8)
-            });
+            };
+            Grid.SetRow(count, 2);
+            content.Children.Add(count);
 
             var findingsPanel = new StackPanel();
             foreach (var finding in result.Findings)
@@ -83,11 +95,13 @@ internal sealed class ContinuityReviewWindow : Window
                 findingsPanel.Children.Add(CreateFindingCard(finding));
             }
 
-            content.Children.Add(new ScrollViewer
+            var findingsScrollViewer = new ScrollViewer
             {
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 Content = findingsPanel
-            });
+            };
+            Grid.SetRow(findingsScrollViewer, 3);
+            content.Children.Add(findingsScrollViewer);
         }
 
         root.Children.Add(content);

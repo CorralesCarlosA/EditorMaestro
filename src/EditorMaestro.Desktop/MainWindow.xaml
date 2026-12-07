@@ -25,8 +25,13 @@
                            Margin="0,4,0,0" Foreground="DimGray" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button x:Name="ReanalyzeContinuityButton" Content="Reanalizar continuidad"
+                <Button x:Name="ReanalyzeContinuityButton" Content="Encender auditor"
                         Padding="10,7" Margin="0,0,8,0" IsEnabled="False"
+                        ToolTip="Carga los tomos en memoria y revisa el párrafo activo después de una pausa."
+                        Click="AuditorToggleButton_Click" />
+                <Button x:Name="FullBookReviewButton" Content="Revisar libro completo"
+                        Padding="10,7" Margin="0,0,8,0" IsEnabled="False"
+                        ToolTip="Hace una revisión puntual de todos los capítulos."
                         Click="ReanalyzeContinuityButton_Click" />
                 <Button x:Name="TestLocalAiButton" Content="Probar IA local"
                         Padding="10,7" Click="TestLocalAiButton_Click" />
@@ -104,16 +109,17 @@
                             Background="White" BorderBrush="#D5D8DE" BorderThickness="1"
                             CornerRadius="2">
                         <Grid Margin="68">
-                            <TextBox x:Name="DraftTextBox" Padding="0"
+                            <RichTextBox x:Name="DraftTextBox" Padding="0" BorderThickness="0"
                                      AcceptsReturn="True" AcceptsTab="True"
                                      VerticalScrollBarVisibility="Auto"
                                      HorizontalScrollBarVisibility="Disabled"
-                                     TextWrapping="Wrap" IsEnabled="False"
+                                     IsEnabled="False"
                                      FontFamily="Georgia" FontSize="14.67"
-                                     TextAlignment="Justify"
+                                     Background="Transparent"
                                      SpellCheck.IsEnabled="True" xml:lang="es-MX"
                                      TextChanged="DraftTextBox_TextChanged"
-                                     ToolTip="Las palabras subrayadas pueden revisarse con clic derecho." />
+                                     SelectionChanged="DraftTextBox_SelectionChanged"
+                                     ToolTip="El auditor puede marcar en verde lo compatible y en rojo lo que necesita revisión." />
                         </Grid>
                     </Border>
                 </ScrollViewer>
