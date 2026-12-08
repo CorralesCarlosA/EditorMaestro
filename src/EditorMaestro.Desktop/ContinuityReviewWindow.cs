@@ -110,8 +110,8 @@ internal sealed class ContinuityReviewWindow : Window
 
     private static Border CreateFindingCard(ContinuityFinding finding)
     {
-        var isCoherence = finding.Category == "Coherencia interna";
-        var accent = isCoherence
+        var needsPlanReview = finding.Category is "Continuidad cronológica" or "Desviación del plan";
+        var accent = needsPlanReview
             ? Color.FromRgb(179, 105, 26)
             : Color.FromRgb(183, 48, 48);
         var card = new StackPanel();
@@ -140,7 +140,7 @@ internal sealed class ContinuityReviewWindow : Window
         {
             card.Children.Add(new TextBlock
             {
-                Text = $"Tomo relacionado: {finding.ReferenceDocumentName} · {finding.ReferenceLocator}",
+                Text = $"{(finding.ReferenceDocumentType == "ChapterPlan" ? "Plan del capítulo" : "Tomo de canon")}: {finding.ReferenceDocumentName} · {finding.ReferenceLocator}",
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.FromRgb(35, 118, 65)),
                 FontWeight = FontWeights.SemiBold,
@@ -152,7 +152,7 @@ internal sealed class ContinuityReviewWindow : Window
         {
             card.Children.Add(new TextBlock
             {
-                Text = $"Extracto del tomo: “{finding.EvidenceExcerpt}”",
+                Text = $"Extracto de la fuente: “{finding.EvidenceExcerpt}”",
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.FromRgb(35, 118, 65)),
                 Margin = new Thickness(0, 4, 0, 0)

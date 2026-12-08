@@ -28,6 +28,7 @@ public partial class MainWindow : Window
     private readonly ContinuityAnalyzer _continuityAnalyzer;
     private readonly DispatcherTimer _auditorDebounceTimer;
     private ContinuityReferenceCorpus? _auditorCorpus;
+    private IReadOnlyList<string> _previousChapterEnding = Array.Empty<string>();
     private readonly ReferenceFileExtractor _referenceFileExtractor = new();
     private StoryProject? _currentProject;
     private StoryChapter? _currentChapter;
@@ -36,11 +37,15 @@ public partial class MainWindow : Window
     private bool _suppressChapterSelectionChange;
     private bool _isSaving;
     private bool _referencePaneVisible = true;
+    private bool _isLoadingReferenceLists;
     private bool _auditorEnabled;
     private bool _liveAuditInProgress;
-    private bool _liveAuditPending;
     private bool _isApplyingAuditFormatting;
-    private int _draftChangeVersion;
+    private bool _revalidateFollowingParagraphs;
+    private int _lastInvalidatedParagraphIndex = -1;
+    private readonly List<LiveAuditWorkItem> _pendingLiveAudits = new();
+    private readonly Dictionary<Paragraph, string> _auditedParagraphs = new();
+    private readonly Dictionary<Paragraph, LiveContinuityResult> _auditResults = new();
     private CancellationTokenSource? _liveAuditCancellation;
 
     public MainWindow(DbContextOptions<EditorMaestroDbContext> databaseOptions, OllamaLocalAiClient localAiClient)
@@ -117,9 +122,11 @@ public partial class MainWindow : Window
             ChapterTitleBox.IsEnabled = false;
             ChaptersList.ItemsSource = null;
             ImportReferenceButton.IsEnabled = false;
+            ImportChapterPlanButton.IsEnabled = false;
             ReimportReferenceButton.IsEnabled = false;
             DeleteReferenceButton.IsEnabled = false;
             ReferenceDocumentsList.ItemsSource = null;
+            ChapterPlansList.ItemsSource = null;
             ReferencePreviewBox.Clear();
             ReanalyzeContinuityButton.IsEnabled = false;
             FullBookReviewButton.IsEnabled = false;
@@ -202,8 +209,10 @@ public partial class MainWindow : Window
 
             CurrentProjectName.Text = _currentProject.Name;
             _currentChapter = null;
+            _previousChapterEnding = Array.Empty<string>();
             ChapterTitleBox.IsEnabled = true;
             CreateChapterButton.IsEnabled = true;
+            ImportChapterPlanButton.IsEnabled = false;
             ClearDraftText();
             DraftTextBox.IsEnabled = false;
             SaveButton.IsEnabled = false;
@@ -283,24 +292,62 @@ public partial class MainWindow : Window
         if (!_isLoadingDraft && !_isApplyingAuditFormatting && !_isSaving && _currentChapter is not null)
         {
             StatusText.Text = "Cambios sin guardar.";
-            _draftChangeVersion++;
             if (_auditorEnabled)
             {
                 if (DraftTextBox.CaretPosition.Paragraph is { } editedParagraph)
                 {
+                    InvalidateAuditsFrom(editedParagraph);
                     ClearAuditFormatting(editedParagraph);
                 }
-                StatusText.Text = "Auditor encendido · esperando una pausa para revisar…";
-                _auditorDebounceTimer.Stop();
-                _auditorDebounceTimer.Start();
+                StatusText.Text = "Auditor encendido · cierra el párrafo con Enter para revisarlo.";
             }
         }
+    }
+
+    private void ApplicationZoomSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (ApplicationScaleTransform is null || ApplicationZoomLabel is null)
+        {
+            return;
+        }
+
+        ApplicationScaleTransform.ScaleX = e.NewValue;
+        ApplicationScaleTransform.ScaleY = e.NewValue;
+        ApplicationZoomLabel.Text = $"{e.NewValue:P0}";
+    }
+
+    private void PaperZoomSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (PaperScaleTransform is null || PaperZoomLabel is null)
+        {
+            return;
+        }
+
+        PaperScaleTransform.ScaleX = e.NewValue;
+        PaperScaleTransform.ScaleY = e.NewValue;
+        PaperZoomLabel.Text = $"{e.NewValue:P0}";
     }
 
     private void AuditorDebounceTimer_Tick(object? sender, EventArgs e)
     {
         _auditorDebounceTimer.Stop();
         _ = RunLiveAuditAsync();
+    }
+
+    private void DraftTextBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (_auditorEnabled && e.Key == Key.Enter)
+        {
+            _auditorDebounceTimer.Stop();
+            EnqueueCurrentParagraph();
+            if (_revalidateFollowingParagraphs)
+            {
+                EnqueueParagraphsAfterCaret();
+                _revalidateFollowingParagraphs = false;
+            }
+            _lastInvalidatedParagraphIndex = -1;
+            _ = DrainLiveAuditQueueAsync();
+        }
     }
 
     private async void AuditorToggleButton_Click(object sender, RoutedEventArgs e)
@@ -339,10 +386,13 @@ public partial class MainWindow : Window
 
             _auditorCorpus = _continuityAnalyzer.PrepareReferenceCorpus(documents);
             _auditorEnabled = true;
-            _liveAuditPending = false;
+            _pendingLiveAudits.Clear();
+            _auditedParagraphs.Clear();
+            _auditResults.Clear();
+            _revalidateFollowingParagraphs = false;
             ReanalyzeContinuityButton.Content = "Apagar auditor";
             ReferenceStatusText.Text = $"Auditor activo · {_auditorCorpus.SegmentCount} fragmentos de tomos cargados en memoria.";
-            StatusText.Text = "Auditor encendido · revisará el párrafo cuando hagas una pausa.";
+            StatusText.Text = "Auditor encendido · cierra cada párrafo con Enter para revisarlo.";
             UpdateContinuityButtonState();
             ScheduleLiveAudit();
         }
@@ -371,101 +421,231 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (_liveAuditInProgress)
+        EnqueueCurrentParagraph();
+        if (_revalidateFollowingParagraphs)
         {
-            _liveAuditPending = true;
+            EnqueueParagraphsAfterCaret();
+            _revalidateFollowingParagraphs = false;
+        }
+
+        await DrainLiveAuditQueueAsync();
+        _lastInvalidatedParagraphIndex = -1;
+    }
+
+    private void EnqueueCurrentParagraph()
+    {
+        if (!_auditorEnabled || _currentChapter is null || _auditorCorpus is null
+            || DraftTextBox.CaretPosition.Paragraph is not { } paragraph)
+        {
             return;
         }
 
-        var paragraph = DraftTextBox.CaretPosition.Paragraph;
-        if (paragraph is null)
+        var paragraphs = DraftTextBox.Document.Blocks.OfType<Paragraph>().ToList();
+        var paragraphIndex = paragraphs.FindIndex(item => ReferenceEquals(item, paragraph));
+        if (paragraphIndex >= 0)
+        {
+            EnqueueParagraph(paragraph, paragraphIndex, paragraphs);
+        }
+    }
+
+    private void EnqueueParagraphsAfterCaret()
+    {
+        if (_currentChapter is null || DraftTextBox.CaretPosition.Paragraph is not { } currentParagraph)
         {
             return;
         }
 
-        var paragraphText = ReadParagraphText(paragraph);
-        if (paragraphText.Length < 12)
+        var paragraphs = DraftTextBox.Document.Blocks.OfType<Paragraph>().ToList();
+        var currentIndex = paragraphs.FindIndex(item => ReferenceEquals(item, currentParagraph));
+        if (currentIndex < 0)
         {
-            StatusText.Text = "Auditor encendido · continúa escribiendo en este párrafo.";
             return;
         }
 
-        var chapter = _currentChapter;
-        var chapterId = chapter.Id;
-        var paragraphIndex = DraftTextBox.Document.Blocks.OfType<Paragraph>()
-            .TakeWhile(item => !ReferenceEquals(item, paragraph)).Count() + 1;
-        var changeVersion = _draftChangeVersion;
-        var cancellation = new CancellationTokenSource();
-        _liveAuditCancellation = cancellation;
+        for (var index = currentIndex + 1; index < paragraphs.Count; index++)
+        {
+            EnqueueParagraph(paragraphs[index], index, paragraphs);
+        }
+    }
+
+    private void EnqueueParagraph(Paragraph paragraph, int paragraphIndex, IReadOnlyList<Paragraph> paragraphs)
+    {
+        if (_currentChapter is null)
+        {
+            return;
+        }
+
+        var text = ReadParagraphText(paragraph);
+        if (text.Length < 12
+            || (_auditedParagraphs.TryGetValue(paragraph, out var auditedText)
+                && string.Equals(auditedText, text, StringComparison.Ordinal)))
+        {
+            return;
+        }
+
+        var previous = _previousChapterEnding
+            .Select(text => new LiveContextSnapshot(text, null))
+            .Concat(paragraphs.Take(paragraphIndex)
+                .Select(item => new LiveContextSnapshot(ReadParagraphText(item), item))
+                .Where(item => !string.IsNullOrWhiteSpace(item.Text))
+                .TakeLast(3))
+            .TakeLast(5)
+            .ToList();
+
+        var work = new LiveAuditWorkItem(
+            _currentChapter.Id, _currentChapter.Title, paragraphIndex + 1,
+            paragraph, text, previous);
+        var existingIndex = _pendingLiveAudits.FindIndex(item => ReferenceEquals(item.Paragraph, paragraph));
+        if (existingIndex >= 0)
+        {
+            _pendingLiveAudits.RemoveAt(existingIndex);
+        }
+
+        var insertAt = _pendingLiveAudits.FindIndex(item =>
+            item.ChapterId == work.ChapterId && item.ParagraphNumber > work.ParagraphNumber);
+        if (insertAt < 0)
+        {
+            _pendingLiveAudits.Add(work);
+        }
+        else
+        {
+            _pendingLiveAudits.Insert(insertAt, work);
+        }
+    }
+
+    private async Task DrainLiveAuditQueueAsync()
+    {
+        if (_liveAuditInProgress || !_auditorEnabled || _auditorCorpus is null)
+        {
+            return;
+        }
+
         _liveAuditInProgress = true;
-        _liveAuditPending = false;
-
         try
         {
-            StatusText.Text = "Auditor local revisando el párrafo…";
-            var result = await _continuityAnalyzer.AnalyzeLiveParagraphAsync(
-                chapter.Title, paragraphIndex, paragraphText, _auditorCorpus, cancellation.Token);
+            while (_auditorEnabled && _pendingLiveAudits.Count > 0)
+            {
+                var work = _pendingLiveAudits[0];
+                _pendingLiveAudits.RemoveAt(0);
+                if (!IsAuditWorkCurrent(work))
+                {
+                    continue;
+                }
 
-            if (!_auditorEnabled || changeVersion != _draftChangeVersion
-                || _currentChapter?.Id != chapterId
-                || !ReferenceEquals(paragraph, DraftTextBox.CaretPosition.Paragraph)
-                || !string.Equals(paragraphText, ReadParagraphText(paragraph), StringComparison.Ordinal))
-            {
-                _liveAuditPending = _auditorEnabled;
-                return;
-            }
+                var cancellation = new CancellationTokenSource();
+                _liveAuditCancellation = cancellation;
+                try
+                {
+                    StatusText.Text = $"Auditor local revisando {work.ChapterTitle}, párrafo {work.ParagraphNumber}…";
+                    var result = await _continuityAnalyzer.AnalyzeLiveParagraphAsync(
+                        work.ChapterId, work.ChapterTitle, work.ParagraphNumber, work.Text,
+                        work.PreviousParagraphs.Select(item => item.Text).ToList(),
+                        _auditorCorpus, cancellation.Token);
 
-            ApplyAuditFormatting(paragraph, result.Status);
-            var source = string.IsNullOrWhiteSpace(result.ReferenceDocumentName)
-                ? string.Empty
-                : $" · {result.ReferenceDocumentName}, {result.ReferenceLocator}";
-            StatusText.Text = $"Auditor: {result.Status}{source} · {result.Explanation}";
-            if (!string.IsNullOrWhiteSpace(result.ReferenceDocumentName))
-            {
-                ReferenceStatusText.Text = $"Referencia del párrafo: {result.ReferenceDocumentName} · {result.ReferenceLocator}";
-            }
-            else
-            {
-                ReferenceStatusText.Text = result.Status == "Compatible"
-                    ? "El párrafo no presenta una contradicción detectada en los extractos recuperados."
-                    : $"Por revisar: {result.Explanation}";
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // Turning off the auditor cancels an in-flight request.
-        }
-        catch (Exception exception)
-        {
-            if (_auditorEnabled)
-            {
-                StatusText.Text = $"El auditor no pudo revisar este párrafo: {exception.Message}";
+                    if (_auditorEnabled && IsAuditWorkCurrent(work))
+                    {
+                        ApplyAuditFormatting(work.Paragraph, result.Status);
+                        _auditedParagraphs[work.Paragraph] = work.Text;
+                        _auditResults[work.Paragraph] = result;
+                        if (ReferenceEquals(GetSelectedDraftParagraph(), work.Paragraph))
+                        {
+                            DisplayAuditComment(result);
+                        }
+                        var source = string.IsNullOrWhiteSpace(result.ReferenceDocumentName)
+                            ? string.Empty
+                            : $" · {(result.ReferenceDocumentType == "ChapterPlan" ? "Plan" : "Tomo")}: {result.ReferenceDocumentName}, {result.ReferenceLocator}";
+                        StatusText.Text = $"Auditor: {result.Status} · {work.ChapterTitle}, párrafo {work.ParagraphNumber}{source}";
+                        ReferenceStatusText.Text = !string.IsNullOrWhiteSpace(result.ReferenceDocumentName)
+                            ? $"Referencia: {result.ReferenceDocumentName} · {result.ReferenceLocator} · {result.Explanation}"
+                            : result.Status == "Compatible"
+                                ? "No se detectó una contradicción con los extractos consultados."
+                                : $"Por revisar: {result.Explanation}";
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    // Turning off the auditor cancels the active item and clears the queue.
+                }
+                catch (Exception exception)
+                {
+                    if (_auditorEnabled)
+                    {
+                        StatusText.Text = $"El auditor no pudo revisar el párrafo {work.ParagraphNumber}: {exception.Message}";
+                    }
+                }
+                finally
+                {
+                    cancellation.Dispose();
+                    if (ReferenceEquals(_liveAuditCancellation, cancellation))
+                    {
+                        _liveAuditCancellation = null;
+                    }
+                }
             }
         }
         finally
         {
-            cancellation.Dispose();
-            if (ReferenceEquals(_liveAuditCancellation, cancellation))
-            {
-                _liveAuditCancellation = null;
-            }
-
             _liveAuditInProgress = false;
-            if (_auditorEnabled && _liveAuditPending)
+        }
+    }
+
+    private bool IsAuditWorkCurrent(LiveAuditWorkItem work)
+    {
+        var paragraphs = DraftTextBox.Document.Blocks.OfType<Paragraph>().ToList();
+        return _currentChapter?.Id == work.ChapterId
+            && paragraphs.Any(item => ReferenceEquals(item, work.Paragraph))
+            && string.Equals(ReadParagraphText(work.Paragraph), work.Text, StringComparison.Ordinal)
+            && work.PreviousParagraphs.All(item => item.Paragraph is null
+                || (paragraphs.Any(paragraph => ReferenceEquals(paragraph, item.Paragraph))
+                    && string.Equals(ReadParagraphText(item.Paragraph), item.Text, StringComparison.Ordinal)));
+    }
+
+    private void InvalidateAuditsFrom(Paragraph editedParagraph)
+    {
+        var paragraphs = DraftTextBox.Document.Blocks.OfType<Paragraph>().ToList();
+        var editedIndex = paragraphs.FindIndex(item => ReferenceEquals(item, editedParagraph));
+        if (editedIndex < 0 || _currentChapter is null)
+        {
+            return;
+        }
+
+        var firstParagraphNumber = editedIndex + 1;
+        _pendingLiveAudits.RemoveAll(item => item.ChapterId == _currentChapter.Id
+            && item.ParagraphNumber >= firstParagraphNumber);
+        foreach (var paragraph in _auditedParagraphs.Keys.ToList())
+        {
+            var index = paragraphs.FindIndex(item => ReferenceEquals(item, paragraph));
+            if (index >= editedIndex)
             {
-                _liveAuditPending = false;
-                _auditorDebounceTimer.Stop();
-                _auditorDebounceTimer.Start();
+                _auditedParagraphs.Remove(paragraph);
+                _auditResults.Remove(paragraph);
             }
         }
+
+        if (_lastInvalidatedParagraphIndex != editedIndex)
+        {
+            foreach (var paragraph in paragraphs.Skip(editedIndex + 1))
+            {
+                ClearAuditFormatting(paragraph);
+            }
+        }
+
+        _lastInvalidatedParagraphIndex = editedIndex;
+        _revalidateFollowingParagraphs = editedIndex < paragraphs.Count - 1;
     }
 
     private void DraftTextBox_SelectionChanged(object sender, RoutedEventArgs e)
     {
-        if (_auditorEnabled && !_isLoadingDraft && !_isApplyingAuditFormatting)
+        var selectedParagraph = GetSelectedDraftParagraph();
+        if (selectedParagraph is not null && _auditResults.TryGetValue(selectedParagraph, out var result))
         {
-            ScheduleLiveAudit();
+            DisplayAuditComment(result);
         }
+        else
+        {
+            AuditCommentPanel.Visibility = Visibility.Collapsed;
+        }
+
     }
 
     private void ScheduleLiveAudit()
@@ -479,14 +659,26 @@ public partial class MainWindow : Window
         _auditorDebounceTimer.Start();
     }
 
+    private Paragraph? GetSelectedDraftParagraph()
+    {
+        return DraftTextBox.Selection.IsEmpty
+            ? DraftTextBox.CaretPosition.Paragraph
+            : DraftTextBox.Selection.Start.Paragraph;
+    }
+
     private void StopAuditor()
     {
         _auditorEnabled = false;
         _auditorDebounceTimer.Stop();
-        _liveAuditPending = false;
+        _pendingLiveAudits.Clear();
+        _auditedParagraphs.Clear();
+        _auditResults.Clear();
+        _revalidateFollowingParagraphs = false;
+        _lastInvalidatedParagraphIndex = -1;
         _liveAuditCancellation?.Cancel();
         _auditorCorpus = null;
         ClearAuditFormatting();
+        AuditCommentPanel.Visibility = Visibility.Collapsed;
         ReanalyzeContinuityButton.Content = "Encender auditor";
         StatusText.Text = "Auditor apagado.";
         if (_currentProject is not null)
@@ -503,9 +695,13 @@ public partial class MainWindow : Window
         try
         {
             var range = new TextRange(paragraph.ContentStart, paragraph.ContentEnd);
-            var color = status == "Compatible"
-                ? Color.FromRgb(35, 118, 65)
-                : Color.FromRgb(183, 48, 48);
+            var color = status switch
+            {
+                "Compatible" => Color.FromRgb(35, 118, 65),
+                "Por confirmar" => Color.FromRgb(166, 112, 0),
+                "Continuidad cronológica" => Color.FromRgb(184, 104, 0),
+                _ => Color.FromRgb(183, 48, 48)
+            };
             range.ApplyPropertyValue(TextElement.ForegroundProperty, new SolidColorBrush(color));
             range.ApplyPropertyValue(Inline.TextDecorationsProperty, TextDecorations.Underline);
         }
@@ -513,6 +709,17 @@ public partial class MainWindow : Window
         {
             _isApplyingAuditFormatting = false;
         }
+    }
+
+    private void DisplayAuditComment(LiveContinuityResult result)
+    {
+        var source = string.IsNullOrWhiteSpace(result.ReferenceDocumentName)
+            ? "Fuente: no se encontró una cita exacta que confirme esta observación."
+            : $"Fuente: {(result.ReferenceDocumentType == "ChapterPlan" ? "plan" : "tomo")} “{result.ReferenceDocumentName}”, {result.ReferenceLocator}."
+                + (string.IsNullOrWhiteSpace(result.EvidenceExcerpt) ? string.Empty : $" Cita: “{result.EvidenceExcerpt}”");
+
+        AuditCommentText.Text = $"{result.Status}\n{result.Explanation}\n{source}\nSugerencia: {result.Suggestion}";
+        AuditCommentPanel.Visibility = Visibility.Visible;
     }
 
     private void ClearAuditFormatting()
@@ -553,6 +760,18 @@ public partial class MainWindow : Window
     private static string ReadParagraphText(Paragraph paragraph)
     {
         return new TextRange(paragraph.ContentStart, paragraph.ContentEnd).Text.TrimEnd('\r', '\n').Trim();
+    }
+
+    private static IReadOnlyList<string> GetLastParagraphs(string? draft, int count)
+    {
+        return string.IsNullOrWhiteSpace(draft)
+            ? Array.Empty<string>()
+            : draft.Replace("\r\n", "\n", StringComparison.Ordinal)
+                .Split('\n')
+                .Select(line => line.Trim())
+                .Where(line => !string.IsNullOrWhiteSpace(line))
+                .TakeLast(count)
+                .ToList();
     }
 
     private string ReadDraftText()
@@ -698,6 +917,7 @@ public partial class MainWindow : Window
             ClearDraftText();
             DraftTextBox.IsEnabled = false;
             SaveButton.IsEnabled = false;
+            ImportChapterPlanButton.IsEnabled = false;
             UpdateContinuityButtonState();
             CurrentProjectName.Text = _currentProject?.Name ?? "";
             StatusText.Text = "Añade el primer capítulo a este libro.";
@@ -724,6 +944,15 @@ public partial class MainWindow : Window
 
         RenameChapterButton.IsEnabled = true;
 
+        // Paragraph objects belong to the currently displayed chapter. Discard queued
+        // work before replacing the document so the auditor cannot color stale text.
+        _liveAuditCancellation?.Cancel();
+        _pendingLiveAudits.Clear();
+        _auditedParagraphs.Clear();
+        _auditResults.Clear();
+        _revalidateFollowingParagraphs = false;
+        _lastInvalidatedParagraphIndex = -1;
+
         try
         {
             await using var database = new EditorMaestroDbContext(_databaseOptions);
@@ -737,6 +966,15 @@ public partial class MainWindow : Window
                 return;
             }
 
+            var previousChapterDraft = await database.Chapters
+                .AsNoTracking()
+                .Where(chapter => chapter.ProjectId == _currentProject.Id
+                    && chapter.Position < _currentChapter.Position)
+                .OrderByDescending(chapter => chapter.Position)
+                .Select(chapter => chapter.DraftText)
+                .FirstOrDefaultAsync();
+            _previousChapterEnding = GetLastParagraphs(previousChapterDraft, 2);
+
             _isLoadingDraft = true;
             SetDraftText(_currentChapter.DraftText);
             _isLoadingDraft = false;
@@ -744,10 +982,12 @@ public partial class MainWindow : Window
             SaveButton.IsEnabled = true;
             CurrentProjectName.Text = $"{_currentProject.Name} · {_currentChapter.Title}";
             StatusText.Text = "Capítulo abierto.";
+            ImportChapterPlanButton.IsEnabled = true;
             if (_auditorEnabled)
             {
                 ScheduleLiveAudit();
             }
+            await LoadReferenceDocumentsAsync(_currentProject.Id);
         }
         catch (Exception exception)
         {
@@ -939,6 +1179,7 @@ public partial class MainWindow : Window
                     var referenceDocument = new ReferenceDocument
                     {
                         ProjectId = _currentProject.Id,
+                        DocumentType = "Canon",
                         OriginalFileName = Path.GetFileName(sourcePath),
                         StoredRelativePath = Path.GetRelativePath(storageRoot, storedPath),
                         Format = extension.TrimStart('.').ToUpperInvariant(),
@@ -983,28 +1224,143 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void ImportChapterPlanButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentProject is null || _currentChapter is null)
+        {
+            return;
+        }
+
+        var chapter = _currentChapter;
+        var project = _currentProject;
+        var dialog = new OpenFileDialog
+        {
+            Title = $"Selecciona el plan de continuidad para {chapter.Title}",
+            Filter = "Documentos PDF y Word (*.pdf;*.docx)|*.pdf;*.docx",
+            Multiselect = true,
+            CheckFileExists = true
+        };
+
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        if (_auditorEnabled)
+        {
+            StopAuditor();
+        }
+
+        ImportChapterPlanButton.IsEnabled = false;
+        int? lastImportedDocumentId = null;
+        try
+        {
+            var storageRoot = GetReferenceStorageRoot();
+            var projectFolder = Path.Combine(storageRoot, project.Id.ToString());
+            Directory.CreateDirectory(projectFolder);
+
+            foreach (var sourcePath in dialog.FileNames)
+            {
+                ReferenceStatusText.Text = $"Leyendo el plan {Path.GetFileName(sourcePath)}…";
+                var extraction = await Task.Run(() => _referenceFileExtractor.Extract(sourcePath));
+                var extension = Path.GetExtension(sourcePath).ToLowerInvariant();
+                var storedPath = Path.Combine(projectFolder, $"{Guid.NewGuid():N}{extension}");
+                await Task.Run(() => File.Copy(sourcePath, storedPath));
+
+                try
+                {
+                    var plan = new ReferenceDocument
+                    {
+                        ProjectId = project.Id,
+                        StoryChapterId = chapter.Id,
+                        DocumentType = "ChapterPlan",
+                        OriginalFileName = Path.GetFileName(sourcePath),
+                        StoredRelativePath = Path.GetRelativePath(storageRoot, storedPath),
+                        Format = extension.TrimStart('.').ToUpperInvariant(),
+                        ImportedAtUtc = DateTime.UtcNow,
+                        ExtractionWarning = extraction.Warning,
+                        Segments = extraction.Segments.Select(segment => new ReferenceTextSegment
+                        {
+                            Position = segment.Position,
+                            Locator = segment.Locator,
+                            Text = segment.Text
+                        }).ToList()
+                    };
+
+                    await using var database = new EditorMaestroDbContext(_databaseOptions);
+                    database.ReferenceDocuments.Add(plan);
+                    await database.SaveChangesAsync();
+                    lastImportedDocumentId = plan.Id;
+                }
+                catch
+                {
+                    File.Delete(storedPath);
+                    throw;
+                }
+            }
+
+            await LoadReferenceDocumentsAsync(project.Id, lastImportedDocumentId);
+            ReferenceStatusText.Text = $"Plan asociado a {chapter.Title}. Se puede reimportar o quitar desde esta lista.";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this,
+                $"No se pudo importar el plan del capítulo.\n\n{exception.Message}",
+                "Error al importar el plan", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            ImportChapterPlanButton.IsEnabled = _currentProject is not null && _currentChapter is not null;
+        }
+    }
+
     private async Task LoadReferenceDocumentsAsync(int projectId, int? selectedDocumentId = null)
     {
         await using var database = new EditorMaestroDbContext(_databaseOptions);
         var documents = await database.ReferenceDocuments
             .AsNoTracking()
             .Where(document => document.ProjectId == projectId)
+            .Include(document => document.StoryChapter)
             .OrderByDescending(document => document.ImportedAtUtc)
             .ToListAsync();
 
-        ReferenceDocumentsList.ItemsSource = documents;
-        if (documents.Count == 0)
+        var tomes = documents.Where(document => document.DocumentType != "ChapterPlan").ToList();
+        var plans = documents.Where(document => document.DocumentType == "ChapterPlan"
+            && document.StoryChapterId == _currentChapter?.Id).ToList();
+
+        _isLoadingReferenceLists = true;
+        ReferenceDocumentsList.ItemsSource = tomes;
+        ChapterPlansList.ItemsSource = plans;
+        _isLoadingReferenceLists = false;
+
+        if (tomes.Count == 0 && plans.Count == 0)
         {
             ReimportReferenceButton.IsEnabled = false;
             DeleteReferenceButton.IsEnabled = false;
             ReferencePreviewBox.Clear();
-            ReferenceStatusText.Text = "Aún no hay tomos importados.";
+            ReferenceStatusText.Text = _currentChapter is null
+                ? "Aún no hay tomos importados. Abre un capítulo para ver sus planes."
+                : "Aún no hay tomos ni planes importados para este capítulo.";
             UpdateContinuityButtonState();
             return;
         }
 
-        ReferenceDocumentsList.SelectedItem = documents.FirstOrDefault(document => document.Id == selectedDocumentId)
-            ?? documents[0];
+        var selectedDocument = documents.FirstOrDefault(document => document.Id == selectedDocumentId);
+        _isLoadingReferenceLists = true;
+        if (selectedDocument?.DocumentType == "ChapterPlan")
+        {
+            ReferenceTabs.SelectedIndex = 1;
+            ChapterPlansList.SelectedItem = plans.FirstOrDefault(document => document.Id == selectedDocumentId)
+                ?? plans.FirstOrDefault();
+        }
+        else
+        {
+            ReferenceTabs.SelectedIndex = 0;
+            ReferenceDocumentsList.SelectedItem = tomes.FirstOrDefault(document => document.Id == selectedDocumentId)
+                ?? tomes.FirstOrDefault();
+        }
+        _isLoadingReferenceLists = false;
+        await LoadSelectedReferencePreviewAsync(GetSelectedReferenceDocument());
         UpdateContinuityButtonState();
     }
 
@@ -1012,14 +1368,45 @@ public partial class MainWindow : Window
     {
         var canAnalyze = _currentProject is not null
             && ChaptersList.Items.Count > 0
-            && ReferenceDocumentsList.Items.Count > 0;
+            && (ReferenceDocumentsList.Items.Count > 0 || ChapterPlansList.Items.Count > 0);
+        ImportChapterPlanButton.IsEnabled = _currentProject is not null && _currentChapter is not null;
         ReanalyzeContinuityButton.IsEnabled = _auditorEnabled || canAnalyze;
         FullBookReviewButton.IsEnabled = canAnalyze && !_auditorEnabled;
     }
 
     private async void ReferenceDocumentsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (ReferenceDocumentsList.SelectedItem is not ReferenceDocument selectedDocument)
+        if (!_isLoadingReferenceLists)
+        {
+            await LoadSelectedReferencePreviewAsync(ReferenceDocumentsList.SelectedItem as ReferenceDocument);
+        }
+    }
+
+    private async void ChapterPlansList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_isLoadingReferenceLists)
+        {
+            await LoadSelectedReferencePreviewAsync(ChapterPlansList.SelectedItem as ReferenceDocument);
+        }
+    }
+
+    private async void ReferenceTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isLoadingReferenceLists || ReferenceTabs is null || !ReferenceTabs.IsLoaded
+            || e.OriginalSource != ReferenceTabs)
+        {
+            return;
+        }
+
+        var selected = ReferenceTabs.SelectedIndex == 1
+            ? ChapterPlansList.SelectedItem as ReferenceDocument
+            : ReferenceDocumentsList.SelectedItem as ReferenceDocument;
+        await LoadSelectedReferencePreviewAsync(selected);
+    }
+
+    private async Task LoadSelectedReferencePreviewAsync(ReferenceDocument? selectedDocument)
+    {
+        if (selectedDocument is null)
         {
             ReimportReferenceButton.IsEnabled = false;
             DeleteReferenceButton.IsEnabled = false;
@@ -1049,8 +1436,12 @@ public partial class MainWindow : Window
                 segments.Take(30).Select(segment => $"[{segment.Locator}]{Environment.NewLine}{segment.Text}"));
 
             var extractedCount = segments.Count(segment => !string.IsNullOrWhiteSpace(segment.Text));
+            var documentKind = document.DocumentType == "ChapterPlan"
+                ? $"Plan de {selectedDocument.StoryChapter?.Title ?? "capítulo"}"
+                : "Tomo de canon";
             ReferenceStatusText.Text = document.ExtractionWarning
-                ?? $"Texto extraído: {extractedCount} fragmento(s). Se muestra un máximo de 30 para la vista previa.";
+                ?? $"{documentKind} · texto extraído: {extractedCount} fragmento(s). "
+                    + "Se muestra un máximo de 30 para la vista previa.";
         }
         catch (Exception exception)
         {
@@ -1060,7 +1451,7 @@ public partial class MainWindow : Window
 
     private async void ReimportReferenceButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_currentProject is null || ReferenceDocumentsList.SelectedItem is not ReferenceDocument selectedDocument)
+        if (_currentProject is null || GetSelectedReferenceDocument() is not { } selectedDocument)
         {
             return;
         }
@@ -1107,7 +1498,7 @@ public partial class MainWindow : Window
 
                 if (document is null)
                 {
-                    throw new InvalidOperationException("El tomo seleccionado ya no existe en este proyecto.");
+                    throw new InvalidOperationException("El documento seleccionado ya no existe en este proyecto.");
                 }
 
                 oldStoredPath = Path.Combine(storageRoot, document.StoredRelativePath);
@@ -1135,7 +1526,7 @@ public partial class MainWindow : Window
             }
 
             await LoadReferenceDocumentsAsync(_currentProject.Id, selectedDocument.Id);
-            ReferenceStatusText.Text = extraction.Warning ?? "Tomo reimportado y actualizado correctamente.";
+            ReferenceStatusText.Text = extraction.Warning ?? "Documento reimportado y actualizado correctamente.";
         }
         catch (Exception exception)
         {
@@ -1145,31 +1536,31 @@ public partial class MainWindow : Window
             }
 
             MessageBox.Show(
-                $"No se pudo reimportar el tomo.\n\n{exception.Message}",
+                $"No se pudo reimportar el documento.\n\n{exception.Message}",
                 "Error al reimportar",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
-            ReferenceStatusText.Text = "No se pudo actualizar el tomo.";
+            ReferenceStatusText.Text = "No se pudo actualizar el documento.";
         }
         finally
         {
-            ReimportReferenceButton.IsEnabled = ReferenceDocumentsList.SelectedItem is ReferenceDocument
+            ReimportReferenceButton.IsEnabled = GetSelectedReferenceDocument() is not null
                 && _currentProject is not null;
         }
     }
 
     private async void DeleteReferenceButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_currentProject is null || ReferenceDocumentsList.SelectedItem is not ReferenceDocument selectedDocument)
+        if (_currentProject is null || GetSelectedReferenceDocument() is not { } selectedDocument)
         {
             return;
         }
 
         var confirmation = MessageBox.Show(
             $"¿Eliminar “{selectedDocument.OriginalFileName}” de este proyecto?\n\n"
-            + "Se quitarán el tomo importado y su texto extraído de la aplicación. "
+            + "Se quitarán este documento y su texto extraído de la aplicación. "
             + "El archivo original de tu computadora no se eliminará.",
-            "Confirmar eliminación del tomo",
+            "Confirmar eliminación del documento",
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning);
 
@@ -1197,7 +1588,7 @@ public partial class MainWindow : Window
 
                 if (document is null)
                 {
-                    throw new InvalidOperationException("El tomo ya no existe en este proyecto.");
+                    throw new InvalidOperationException("El documento ya no existe en este proyecto.");
                 }
 
                 managedFilePath = GetManagedReferenceFilePath(storageRoot, document.StoredRelativePath);
@@ -1231,9 +1622,16 @@ public partial class MainWindow : Window
                 "Error al eliminar",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
-            DeleteReferenceButton.IsEnabled = ReferenceDocumentsList.SelectedItem is ReferenceDocument;
-            ReimportReferenceButton.IsEnabled = ReferenceDocumentsList.SelectedItem is ReferenceDocument;
+            DeleteReferenceButton.IsEnabled = GetSelectedReferenceDocument() is not null;
+            ReimportReferenceButton.IsEnabled = GetSelectedReferenceDocument() is not null;
         }
+    }
+
+    private ReferenceDocument? GetSelectedReferenceDocument()
+    {
+        return ReferenceTabs.SelectedIndex == 1
+            ? ChapterPlansList.SelectedItem as ReferenceDocument
+            : ReferenceDocumentsList.SelectedItem as ReferenceDocument;
     }
 
     private static string? GetManagedReferenceFilePath(string storageRoot, string storedRelativePath)
@@ -1255,6 +1653,16 @@ public partial class MainWindow : Window
             "Editor Maestro",
             "Biblioteca");
     }
+
+    private sealed record LiveAuditWorkItem(
+        int ChapterId,
+        string ChapterTitle,
+        int ParagraphNumber,
+        Paragraph Paragraph,
+        string Text,
+        IReadOnlyList<LiveContextSnapshot> PreviousParagraphs);
+
+    private sealed record LiveContextSnapshot(string Text, Paragraph? Paragraph);
 
     private static void ShowDatabaseError(Exception exception)
     {

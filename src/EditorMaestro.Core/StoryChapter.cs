@@ -10,4 +10,5 @@ public sealed class StoryChapter
     public int Position { get; set; }
     public string DraftText { get; set; } = string.Empty;
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
+    public ICollection<ReferenceDocument> ContinuityPlans { get; set; } = new List<ReferenceDocument>();
 }

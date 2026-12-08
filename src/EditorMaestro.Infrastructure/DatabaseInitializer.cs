@@ -64,6 +64,40 @@ public static class DatabaseInitializer
                     ON dbo.StoryChapters(ProjectId, Position);
             END;
 
+            IF COL_LENGTH(N'dbo.ReferenceDocuments', N'DocumentType') IS NULL
+            BEGIN
+                ALTER TABLE dbo.ReferenceDocuments
+                    ADD DocumentType nvarchar(20) NOT NULL
+                        CONSTRAINT DF_ReferenceDocuments_DocumentType DEFAULT N'Canon';
+            END;
+
+            IF COL_LENGTH(N'dbo.ReferenceDocuments', N'StoryChapterId') IS NULL
+            BEGIN
+                ALTER TABLE dbo.ReferenceDocuments ADD StoryChapterId int NULL;
+            END;
+
+            IF NOT EXISTS
+            (
+                SELECT 1 FROM sys.foreign_keys
+                WHERE name = N'FK_ReferenceDocuments_StoryChapters_StoryChapterId'
+            )
+            BEGIN
+                ALTER TABLE dbo.ReferenceDocuments
+                    ADD CONSTRAINT FK_ReferenceDocuments_StoryChapters_StoryChapterId
+                        FOREIGN KEY (StoryChapterId) REFERENCES dbo.StoryChapters(Id) ON DELETE NO ACTION;
+            END;
+
+            IF NOT EXISTS
+            (
+                SELECT 1 FROM sys.indexes
+                WHERE name = N'IX_ReferenceDocuments_StoryChapterId'
+                    AND object_id = OBJECT_ID(N'dbo.ReferenceDocuments')
+            )
+            BEGIN
+                CREATE INDEX IX_ReferenceDocuments_StoryChapterId
+                    ON dbo.ReferenceDocuments(StoryChapterId);
+            END;
+
             INSERT INTO dbo.StoryChapters(ProjectId, Title, Position, DraftText, UpdatedAtUtc)
             SELECT project.Id, N'Capítulo 1', 1, project.DraftText, project.UpdatedAtUtc
             FROM dbo.Projects AS project

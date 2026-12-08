@@ -33,6 +33,10 @@ public sealed class EditorMaestroDbContext(
         chapter.Property(item => item.DraftText).HasColumnType("nvarchar(max)").IsRequired();
         chapter.Property(item => item.UpdatedAtUtc).HasColumnType("datetime2").IsRequired();
         chapter.HasIndex(item => new { item.ProjectId, item.Position }).IsUnique();
+        chapter.HasMany(item => item.ContinuityPlans)
+            .WithOne(item => item.StoryChapter)
+            .HasForeignKey(item => item.StoryChapterId)
+            .OnDelete(DeleteBehavior.NoAction);
 
         var document = modelBuilder.Entity<ReferenceDocument>();
         document.ToTable("ReferenceDocuments");
@@ -40,12 +44,14 @@ public sealed class EditorMaestroDbContext(
         document.Property(item => item.OriginalFileName).HasMaxLength(260).IsRequired();
         document.Property(item => item.StoredRelativePath).HasMaxLength(1000).IsRequired();
         document.Property(item => item.Format).HasMaxLength(10).IsRequired();
+        document.Property(item => item.DocumentType).HasMaxLength(20).IsRequired();
         document.Property(item => item.ImportedAtUtc).HasColumnType("datetime2").IsRequired();
         document.Property(item => item.ExtractionWarning).HasColumnType("nvarchar(max)");
         document.HasOne(item => item.Project)
             .WithMany(item => item.ReferenceDocuments)
             .HasForeignKey(item => item.ProjectId)
             .OnDelete(DeleteBehavior.Cascade);
+        document.HasIndex(item => item.StoryChapterId);
 
         var segment = modelBuilder.Entity<ReferenceTextSegment>();
         segment.ToTable("ReferenceTextSegments");

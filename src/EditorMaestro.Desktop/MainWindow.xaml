@@ -2,9 +2,169 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        Title="Editor Maestro" Height="820" Width="1360"
+        Title="Editor Maestro" Height="860" Width="1440"
+        FontFamily="Segoe UI" Foreground="#1E293B" Background="#F3F5F9"
         MinHeight="650" MinWidth="900">
-    <Grid Margin="20">
+    <Window.Resources>
+        <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="PrimaryBrush" Color="#24446B" />
+        <SolidColorBrush x:Key="AccentBrush" Color="#167D78" />
+        <SolidColorBrush x:Key="AccentHoverBrush" Color="#116963" />
+        <SolidColorBrush x:Key="TextBrush" Color="#1E293B" />
+        <SolidColorBrush x:Key="MutedBrush" Color="#64748B" />
+        <SolidColorBrush x:Key="LineBrush" Color="#DCE3EC" />
+
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Margin="{TemplateBinding Padding}" RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonSurface" Property="Background" Value="#F1F5F9" />
+                                <Setter TargetName="ButtonSurface" Property="BorderBrush" Value="#B8C6D6" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonSurface" Property="Background" Value="#E5EDF5" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="ButtonSurface" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="ButtonSurface" Property="BorderThickness" Value="2" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.48" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="PrimarySurface" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Margin="{TemplateBinding Padding}" RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="PrimarySurface" Property="Background" Value="{StaticResource AccentHoverBrush}" />
+                                <Setter TargetName="PrimarySurface" Property="BorderBrush" Value="{StaticResource AccentHoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="PrimarySurface" Property="Opacity" Value="0.86" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="PrimarySurface" Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="White" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="BorderBrush" Value="#CBD5E1" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="9,7" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Background" Value="White" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="BorderBrush" Value="#CBD5E1" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="MinHeight" Value="36" />
+        </Style>
+        <Style TargetType="ListBox">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="2" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        </Style>
+        <Style TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="Margin" Value="1,2" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="ItemSurface" Background="Transparent" CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ItemSurface" Property="Background" Value="#F1F5F9" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ItemSurface" Property="Background" Value="#E5F3F2" />
+                                <Setter Property="Foreground" Value="#115E59" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="TabControl">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+        </Style>
+        <Style TargetType="TabItem">
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+            <Setter Property="Padding" Value="11,8" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="TabSurface" BorderBrush="Transparent" BorderThickness="0,0,0,2"
+                                Padding="{TemplateBinding Padding}" Background="Transparent">
+                            <ContentPresenter ContentSource="Header" HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="TabSurface" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="Slider">
+            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+        </Style>
+    </Window.Resources>
+    <Grid x:Name="ApplicationLayout" Margin="22" Background="#F3F5F9">
+        <Grid.LayoutTransform>
+            <ScaleTransform x:Name="ApplicationScaleTransform" ScaleX="1" ScaleY="1" />
+        </Grid.LayoutTransform>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="280" />
             <ColumnDefinition Width="*" />
@@ -14,20 +174,36 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,18">
+        <Grid Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,20">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <StackPanel>
-                <TextBlock Text="Editor Maestro" FontSize="26" FontWeight="SemiBold" />
-                <TextBlock Text="Crea un proyecto y guarda tu borrador para retomarlo después."
-                           Margin="0,4,0,0" Foreground="DimGray" />
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Width="42" Height="42" CornerRadius="10" Background="{StaticResource PrimaryBrush}"
+                        VerticalAlignment="Center">
+                    <TextBlock Text="EM" Foreground="White" FontSize="15" FontWeight="Bold"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="Editor Maestro" FontSize="25" FontWeight="Bold"
+                               Foreground="{StaticResource PrimaryBrush}" />
+                    <TextBlock Text="Tu espacio de escritura y continuidad narrativa"
+                               Margin="0,3,0,0" Foreground="{StaticResource MutedBrush}" FontSize="12" />
+                </StackPanel>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Interfaz" VerticalAlignment="Center" Margin="0,0,6,0"
+                           Foreground="{StaticResource MutedBrush}" FontSize="12" />
+                <Slider x:Name="ApplicationZoomSlider" Minimum="0.8" Maximum="2.25"
+                        Value="1" Width="90" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                        VerticalAlignment="Center" ValueChanged="ApplicationZoomSlider_ValueChanged" />
+                <TextBlock x:Name="ApplicationZoomLabel" Text="100%" Width="42"
+                           VerticalAlignment="Center" Margin="4,0,10,0" />
                 <Button x:Name="ReanalyzeContinuityButton" Content="Encender auditor"
+                        Style="{StaticResource PrimaryButton}"
                         Padding="10,7" Margin="0,0,8,0" IsEnabled="False"
-                        ToolTip="Carga los tomos en memoria y revisa el párrafo activo después de una pausa."
+                        ToolTip="Carga los tomos y planes en memoria; revisa cada párrafo al pulsar Enter."
                         Click="AuditorToggleButton_Click" />
                 <Button x:Name="FullBookReviewButton" Content="Revisar libro completo"
                         Padding="10,7" Margin="0,0,8,0" IsEnabled="False"
@@ -38,7 +214,10 @@
             </StackPanel>
         </Grid>
 
-        <Grid Grid.Row="1" Grid.Column="0" Margin="0,0,18,0">
+        <Border Grid.Row="1" Grid.Column="0" Margin="0,0,16,0" Padding="14"
+                Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}"
+                BorderThickness="1" CornerRadius="10">
+        <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -47,7 +226,8 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <TextBlock Text="Libro" FontSize="18" FontWeight="SemiBold" />
+            <TextBlock Text="LIBRO" FontSize="12" FontWeight="Bold" Foreground="{StaticResource MutedBrush}"
+                       VerticalAlignment="Center" />
             <ComboBox x:Name="ProjectsList" Grid.Row="1" Margin="0,8,0,10"
                       DisplayMemberPath="Name" SelectedValuePath="Id"
                       SelectionChanged="ProjectsList_SelectionChanged" />
@@ -57,10 +237,10 @@
                 <TextBox x:Name="ProjectNameBox" Padding="8" Margin="0,0,8,0"
                          ToolTip="Nombre de un nuevo libro" />
             </DockPanel>
-            <DockPanel Grid.Row="3">
+            <DockPanel Grid.Row="3" Margin="0,2,0,0">
                 <Button x:Name="RenameChapterButton" Content="Renombrar" Padding="8,5"
                         DockPanel.Dock="Right" Click="RenameChapterButton_Click" IsEnabled="False" />
-                <TextBlock Text="Capítulos" FontSize="18" FontWeight="SemiBold"
+                <TextBlock Text="Capítulos" FontSize="17" FontWeight="SemiBold"
                            VerticalAlignment="Center" />
             </DockPanel>
             <DockPanel Grid.Row="4" Margin="0,8,0,8">
@@ -73,6 +253,7 @@
                      DisplayMemberPath="Title"
                      SelectionChanged="ChaptersList_SelectionChanged" />
         </Grid>
+        </Border>
 
         <Grid Grid.Row="1" Grid.Column="1">
             <Grid.ColumnDefinitions>
@@ -85,6 +266,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <Grid Margin="0,0,0,10">
                     <Grid.ColumnDefinitions>
@@ -93,21 +275,36 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock x:Name="CurrentProjectName" Text="Selecciona un libro y capítulo"
-                                   FontSize="18" FontWeight="SemiBold" />
-                        <TextBlock Text="Borrador en formato libro · 6 × 9 pulgadas"
-                                   Margin="0,3,0,0" Foreground="DimGray" FontSize="12" />
+                                   FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource PrimaryBrush}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                            <TextBlock Text="Papel 6 × 9 · zoom" VerticalAlignment="Center"
+                                       Foreground="{StaticResource MutedBrush}" FontSize="12" />
+                            <Slider x:Name="PaperZoomSlider" Minimum="0.75" Maximum="2.5"
+                                    Value="1" Width="100" Margin="8,0,0,0"
+                                    TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                    VerticalAlignment="Center" ValueChanged="PaperZoomSlider_ValueChanged" />
+                            <TextBlock x:Name="PaperZoomLabel" Text="100%" Width="42"
+                                       VerticalAlignment="Center" Margin="4,0,0,0"
+                                       Foreground="{StaticResource MutedBrush}" FontSize="12" />
+                        </StackPanel>
                     </StackPanel>
                     <Button x:Name="ToggleReferencePaneButton" Grid.Column="1"
                             Content="Ocultar tomos" Padding="10,6"
                             Click="ToggleReferencePaneButton_Click" />
                 </Grid>
-                <ScrollViewer Grid.Row="1" Background="#ECEEF2"
+                <ScrollViewer Grid.Row="1" Background="#E9EEF5"
                               HorizontalScrollBarVisibility="Auto"
                               VerticalScrollBarVisibility="Auto">
-                    <Border Width="576" Height="864" Margin="24"
+                    <Border x:Name="WritingPaper" Width="576" Height="864" Margin="24"
                             HorizontalAlignment="Center" VerticalAlignment="Top"
-                            Background="White" BorderBrush="#D5D8DE" BorderThickness="1"
-                            CornerRadius="2">
+                            Background="#FFFEFC" BorderBrush="#E2E8F0" BorderThickness="1"
+                            CornerRadius="3">
+                        <Border.Effect>
+                            <DropShadowEffect Color="#24364B" BlurRadius="20" ShadowDepth="5" Opacity="0.12" />
+                        </Border.Effect>
+                        <Border.LayoutTransform>
+                            <ScaleTransform x:Name="PaperScaleTransform" ScaleX="1" ScaleY="1" />
+                        </Border.LayoutTransform>
                         <Grid Margin="68">
                             <RichTextBox x:Name="DraftTextBox" Padding="0" BorderThickness="0"
                                      AcceptsReturn="True" AcceptsTab="True"
@@ -119,11 +316,19 @@
                                      SpellCheck.IsEnabled="True" xml:lang="es-MX"
                                      TextChanged="DraftTextBox_TextChanged"
                                      SelectionChanged="DraftTextBox_SelectionChanged"
+                                     PreviewKeyDown="DraftTextBox_PreviewKeyDown"
                                      ToolTip="El auditor puede marcar en verde lo compatible y en rojo lo que necesita revisión." />
                         </Grid>
                     </Border>
                 </ScrollViewer>
-                <Grid Grid.Row="2" Margin="0,12,0,0">
+                <Border x:Name="AuditCommentPanel" Grid.Row="2" Margin="0,8,0,0"
+                        Padding="12" Background="#F0F9F8" BorderBrush="#C9E4E0"
+                        BorderThickness="1" CornerRadius="7" Visibility="Collapsed">
+                    <ScrollViewer MaxHeight="100" VerticalScrollBarVisibility="Auto">
+                        <TextBlock x:Name="AuditCommentText" TextWrapping="Wrap" />
+                    </ScrollViewer>
+                </Border>
+                <Grid Grid.Row="3" Margin="0,12,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="90" />
@@ -139,46 +344,75 @@
                             Content="Vista previa del libro" Padding="10,8"
                             Margin="0,0,8,0" IsEnabled="False"
                             Click="PreviewBookButton_Click" />
-                    <Button x:Name="SaveButton" Grid.Column="3"
+                    <Button x:Name="SaveButton" Grid.Column="3" Style="{StaticResource PrimaryButton}"
                             Content="Guardar avance" Padding="14,8"
                             IsEnabled="False" Click="SaveButton_Click" />
                 </Grid>
             </Grid>
 
             <Border x:Name="ReferencePane" Grid.Column="1" Margin="0,12,12,12"
-                    Padding="10" BorderBrush="#B8BEC8" BorderThickness="1"
-                    CornerRadius="6">
+                    Padding="12" Background="{StaticResource SurfaceBrush}"
+                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                    CornerRadius="10">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="160" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <TextBlock Text="Tomos de referencia" FontSize="17"
-                               FontWeight="SemiBold" Margin="0,0,0,10" />
-                    <WrapPanel Grid.Row="1" Margin="0,0,0,10">
-                        <Button x:Name="ImportReferenceButton" Content="Importar"
-                                Padding="10,6" Margin="0,0,8,0"
-                                Click="ImportReferenceButton_Click" IsEnabled="False" />
-                        <Button x:Name="ReimportReferenceButton" Content="Reimportar tomo"
-                                Padding="10,6" Click="ReimportReferenceButton_Click"
+                    <TextBlock Text="Fuentes de continuidad" FontSize="17"
+                               FontWeight="SemiBold" Foreground="{StaticResource PrimaryBrush}"
+                               Margin="0,0,0,10" />
+                    <TabControl x:Name="ReferenceTabs" Grid.Row="2" Margin="0,0,0,10"
+                                SelectionChanged="ReferenceTabs_SelectionChanged">
+                        <TabItem Header="Tomos">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Button x:Name="ImportReferenceButton" Content="Importar tomo"
+                                        Padding="8,5" Margin="6" HorizontalAlignment="Left"
+                                        Click="ImportReferenceButton_Click" IsEnabled="False" />
+                                <ListBox x:Name="ReferenceDocumentsList" Grid.Row="1"
+                                         DisplayMemberPath="OriginalFileName"
+                                         SelectionChanged="ReferenceDocumentsList_SelectionChanged" />
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="Planes del capítulo">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Button x:Name="ImportChapterPlanButton" Content="Importar plan para este capítulo"
+                                        Padding="8,5" Margin="6" HorizontalAlignment="Left"
+                                        ToolTip="Asocia el resumen de continuidad al capítulo abierto."
+                                        Click="ImportChapterPlanButton_Click" IsEnabled="False" />
+                                <ListBox x:Name="ChapterPlansList" Grid.Row="1" DisplayMemberPath="OriginalFileName"
+                                         SelectionChanged="ChapterPlansList_SelectionChanged" />
+                            </Grid>
+                        </TabItem>
+                    </TabControl>
+                    <WrapPanel Grid.Row="3" Margin="0,0,0,8">
+                        <Button x:Name="ReimportReferenceButton" Content="Reimportar seleccionado"
+                                Padding="8,5" Margin="0,0,8,0" Click="ReimportReferenceButton_Click"
                                 IsEnabled="False" />
-                        <Button x:Name="DeleteReferenceButton" Content="Eliminar tomo"
-                                Padding="10,6" Margin="8,0,0,0"
-                                Click="DeleteReferenceButton_Click" IsEnabled="False" />
+                        <Button x:Name="DeleteReferenceButton" Content="Eliminar seleccionado"
+                                Padding="8,5" Click="DeleteReferenceButton_Click" IsEnabled="False" />
                     </WrapPanel>
-                    <ListBox x:Name="ReferenceDocumentsList" Grid.Row="2" Margin="0,0,0,10"
-                             DisplayMemberPath="OriginalFileName"
-                             SelectionChanged="ReferenceDocumentsList_SelectionChanged" />
-                    <TextBox x:Name="ReferencePreviewBox" Grid.Row="3" Padding="8"
+                    <TextBox x:Name="ReferencePreviewBox" Grid.Row="4" Padding="10"
                              IsReadOnly="True" AcceptsReturn="True"
                              VerticalScrollBarVisibility="Auto"
                              HorizontalScrollBarVisibility="Auto"
-                             TextWrapping="Wrap" />
-                    <TextBlock x:Name="ReferenceStatusText" Grid.Row="4" Margin="0,8,0,0"
-                               Foreground="DimGray" Text="Selecciona un proyecto para añadir tomos." />
+                             TextWrapping="Wrap" FontSize="12" Background="#F8FAFC"
+                             BorderBrush="{StaticResource LineBrush}" />
+                    <TextBlock x:Name="ReferenceStatusText" Grid.Row="5" Margin="0,8,0,0"
+                               Foreground="{StaticResource MutedBrush}" FontSize="11"
+                               Text="Selecciona un proyecto para añadir tomos." />
                 </Grid>
             </Border>
         </Grid>

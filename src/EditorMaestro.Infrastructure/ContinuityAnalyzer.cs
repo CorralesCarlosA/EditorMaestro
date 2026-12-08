@@ -11,6 +11,7 @@ public sealed record ContinuityFinding(
     string Severity,
     string DraftExcerpt,
     string Explanation,
+    string? ReferenceDocumentType,
     string? ReferenceDocumentName,
     string? ReferenceLocator,
     string? EvidenceExcerpt,
@@ -24,9 +25,11 @@ public sealed record ContinuityAnalysisResult(
 public sealed record LiveContinuityResult(
     string Status,
     string Explanation,
+    string? ReferenceDocumentType,
     string? ReferenceDocumentName,
     string? ReferenceLocator,
-    string? EvidenceExcerpt);
+    string? EvidenceExcerpt,
+    string Suggestion);
 
 public sealed class ContinuityReferenceCorpus
 {
@@ -41,7 +44,10 @@ public sealed class ContinuityReferenceCorpus
 
 internal sealed record ContinuityReferenceSegment(
     int DocumentId,
+    string DocumentType,
+    int? StoryChapterId,
     string DocumentName,
+    int Position,
     string Locator,
     string Text,
     IReadOnlySet<string> Terms);
@@ -49,9 +55,9 @@ internal sealed record ContinuityReferenceSegment(
 public sealed class ContinuityAnalyzer(OllamaLocalAiClient localAiClient)
 {
     private const int ParagraphsPerChunk = 3;
-    private const int MaxChunkCharacters = 1_800;
-    private const int MaxEvidenceItems = 4;
-    private const int MaxEvidenceCharacters = 400;
+    private const int MaxChunkCharacters = 1_200;
+    private const int MaxEvidenceItems = 5;
+    private const int MaxEvidenceCharacters = 240;
 
     private static readonly Regex TokenPattern = new("[\\p{L}\\p{Nd}]{3,}", RegexOptions.Compiled);
     private static readonly HashSet<string> StopWords = new(StringComparer.OrdinalIgnoreCase)
@@ -92,8 +98,12 @@ public sealed class ContinuityAnalyzer(OllamaLocalAiClient localAiClient)
             progress?.Report($"Analizando bloque {chunkIndex + 1} de {chunks.Count}…");
 
             var chunk = chunks[chunkIndex];
-            var evidence = FindRelevantEvidence(chunk, evidenceSegments);
-            var prompt = BuildPrompt(chunk, evidence);
+            var chapterId = chunk[0].ChapterId;
+            var evidence = FindRelevantEvidence(chunk, evidenceSegments, chapterId);
+            var previousContext = chunkIndex == 0
+                ? Array.Empty<DraftParagraph>()
+                : chunks[chunkIndex - 1].TakeLast(2).ToArray();
+            var prompt = BuildPrompt(chunk, previousContext, evidence);
             var response = await localAiClient.ChatAsync(prompt, cancellationToken);
             findings.AddRange(ParseFindings(response, chunk, evidence));
         }
@@ -108,15 +118,17 @@ public sealed class ContinuityAnalyzer(OllamaLocalAiClient localAiClient)
     }
 
     public async Task<LiveContinuityResult> AnalyzeLiveParagraphAsync(
+        int chapterId,
         string chapterTitle,
         int paragraphNumber,
         string paragraphText,
+        IReadOnlyList<string> previousParagraphs,
         ContinuityReferenceCorpus corpus,
         CancellationToken cancellationToken = default)
     {
-        var draft = new DraftParagraph(chapterTitle, 0, paragraphNumber, paragraphText);
-        var evidence = FindRelevantEvidence(new[] { draft }, corpus.Segments);
-        var prompt = BuildLivePrompt(draft, evidence);
+        var draft = new DraftParagraph(chapterTitle, chapterId, paragraphNumber, paragraphText);
+        var evidence = FindRelevantEvidence(new[] { draft }, corpus.Segments, chapterId);
+        var prompt = BuildLivePrompt(draft, previousParagraphs, evidence);
         var response = await localAiClient.ChatAsync(prompt, cancellationToken);
         return ParseLiveResult(response, evidence);
     }
@@ -127,8 +139,9 @@ public sealed class ContinuityAnalyzer(OllamaLocalAiClient localAiClient)
         var segments = referenceDocuments
             .SelectMany(document => document.Segments
                 .Where(segment => !string.IsNullOrWhiteSpace(segment.Text))
-                .Select(segment => new ContinuityReferenceSegment(document.Id, document.OriginalFileName,
-                    segment.Locator, segment.Text, GetTerms(segment.Text))))
+                .Select(segment => new ContinuityReferenceSegment(document.Id, document.DocumentType,
+                    document.StoryChapterId, document.OriginalFileName,
+                    segment.Position, segment.Locator, segment.Text, GetTerms(segment.Text))))
             .ToList();
         return new ContinuityReferenceCorpus(segments);
     }
@@ -182,7 +195,9 @@ public sealed class ContinuityAnalyzer(OllamaLocalAiClient localAiClient)
                     break;
                 }
 
-                if (current.Count >= ParagraphsPerChunk || currentCharacters + text.Length > MaxChunkCharacters)
+                if (current.Count >= ParagraphsPerChunk
+                    || currentCharacters + text.Length > MaxChunkCharacters
+                    || (current.Count > 0 && current[0].ChapterId != paragraph.ChapterId))
                 {
                     chunks.Add(current);
                     current = new List<DraftParagraph>();
@@ -212,10 +227,19 @@ public sealed class ContinuityAnalyzer(OllamaLocalAiClient localAiClient)
 
     private static IReadOnlyList<EvidenceExcerpt> FindRelevantEvidence(
         IReadOnlyList<DraftParagraph> chunk,
-        IReadOnlyList<ContinuityReferenceSegment> segments)
+        IReadOnlyList<ContinuityReferenceSegment> segments,
+        int chapterId)
     {
         var selected = new List<EvidenceExcerpt>();
         var used = new HashSet<(int DocumentId, string Locator)>();
+        var eligibleSegments = segments.Where(segment =>
+            segment.DocumentType == "Canon"
+            || (segment.DocumentType == "ChapterPlan" && segment.StoryChapterId == chapterId)).ToList();
+        var combinedTerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var paragraph in chunk)
+        {
+            combinedTerms.UnionWith(GetTerms(paragraph.Text));
+        }
 
         foreach (var paragraph in chunk)
         {
@@ -225,7 +249,8 @@ public sealed class ContinuityAnalyzer(OllamaLocalAiClient localAiClient)
                 continue;
             }
 
-            var candidates = segments
+            var candidates = eligibleSegments
+                .Where(segment => segment.DocumentType == "Canon")
                 .Select(segment => new
                 {
                     Segment = segment,
@@ -234,26 +259,60 @@ public sealed class ContinuityAnalyzer(OllamaLocalAiClient localAiClient)
                 .Where(candidate => candidate.Matches > 0)
                 .OrderByDescending(candidate => (double)candidate.Matches / Math.Sqrt(terms.Count))
                 .ThenByDescending(candidate => candidate.Matches)
-                .Take(3);
+                .FirstOrDefault();
 
-            foreach (var candidate in candidates)
+            if (candidates is not null)
             {
-                var key = (candidate.Segment.DocumentId, candidate.Segment.Locator);
-                if (used.Add(key))
-                {
-                    selected.Add(new EvidenceExcerpt(
-                        $"E{selected.Count + 1}", candidate.Segment,
-                        TrimToRelevantWindow(candidate.Segment.Text, terms)));
-                }
+                AddEvidence(candidates.Segment, terms);
+            }
+        }
 
+        var plans = eligibleSegments.Where(segment => segment.DocumentType == "ChapterPlan").ToList();
+        var rankedPlans = plans
+            .Select(segment => new { Segment = segment, Matches = combinedTerms.Count(segment.Terms.Contains) })
+            .OrderByDescending(candidate => candidate.Matches)
+            .ThenBy(candidate => candidate.Segment.Position)
+            .ToList();
+        var matchingPlans = rankedPlans.Where(candidate => candidate.Matches > 0).Take(2).ToList();
+        var selectedPlans = matchingPlans.Count > 0
+            ? matchingPlans
+            : rankedPlans.Take(2).ToList();
+
+        foreach (var plan in selectedPlans)
+        {
+            AddEvidence(plan.Segment, combinedTerms);
+        }
+
+        if (selected.Count < MaxEvidenceItems && combinedTerms.Count > 0)
+        {
+            foreach (var candidate in eligibleSegments
+                .Select(segment => new { Segment = segment, Matches = combinedTerms.Count(segment.Terms.Contains) })
+                .Where(candidate => candidate.Matches > 0)
+                .OrderByDescending(candidate => candidate.Matches)
+                .ThenByDescending(candidate => candidate.Segment.Position))
+            {
+                AddEvidence(candidate.Segment, combinedTerms);
                 if (selected.Count >= MaxEvidenceItems)
                 {
-                    return selected;
+                    break;
                 }
             }
         }
 
         return selected;
+
+        void AddEvidence(ContinuityReferenceSegment segment, IReadOnlySet<string> terms)
+        {
+            if (selected.Count >= MaxEvidenceItems
+                || !used.Add((segment.DocumentId, segment.Locator)))
+            {
+                return;
+            }
+
+            selected.Add(new EvidenceExcerpt(
+                $"E{selected.Count + 1}", segment,
+                TrimToRelevantWindow(segment.Text, terms)));
+        }
     }
 
     private static HashSet<string> GetTerms(string text)
@@ -286,42 +345,57 @@ public sealed class ContinuityAnalyzer(OllamaLocalAiClient localAiClient)
 
     private static string BuildPrompt(
         IReadOnlyList<DraftParagraph> paragraphs,
+        IReadOnlyList<DraftParagraph> previousContext,
         IReadOnlyList<EvidenceExcerpt> evidence)
     {
         var draft = string.Join("\n", paragraphs.Select((paragraph, index) =>
             $"D{index + 1} | {paragraph.ChapterTitle} | párrafo {paragraph.ParagraphNumber}: {paragraph.Text}"));
+        var previous = previousContext.Count == 0
+            ? "No hay párrafos anteriores en este bloque."
+            : string.Join("\n", previousContext.Select(paragraph =>
+                $"{paragraph.ChapterTitle} | párrafo {paragraph.ParagraphNumber}: {TrimContext(paragraph.Text, 300)}"));
         var sources = evidence.Count == 0
             ? "No se recuperaron fragmentos de los tomos para este bloque. No inventes evidencias ni contradicciones con los tomos."
             : string.Join("\n", evidence.Select(item =>
-                $"{item.Id} | {item.Segment.DocumentName} | {item.Segment.Locator}: {item.Text}"));
+                $"{item.Id} | {DocumentTypeLabel(item.Segment.DocumentType)} · {item.Segment.DocumentName} | {item.Segment.Locator}: {item.Text}"));
 
         return "/no_think\n" +
-            "Eres un revisor de continuidad narrativa. Analiza en español el fragmento de borrador y, si existen, los extractos de los tomos. " +
-            "Marca solo problemas que merezcan revisión humana: contradicción directa con un extracto, dato importante del canon que parece nuevo o no respaldado, o incoherencia interna clara entre estos párrafos. " +
+            "Eres un revisor de continuidad narrativa. Analiza en español el fragmento actual, los párrafos inmediatamente anteriores y los extractos disponibles de tomos y planes del capítulo. " +
+            "Comprueba el orden cronológico de los hechos, cambios de tiempo, ubicación y estado de personajes, contradicciones con el canon y cumplimiento del plan asociado al capítulo. " +
+            "Marca solo problemas que merezcan revisión humana: contradicción directa con el canon, desviación clara del plan, dato importante del canon que parece nuevo o no respaldado, o incoherencia interna clara. " +
             "No marques como problema cada escena, diálogo, acción o descripción nueva: la historia puede avanzar más allá de los tomos. " +
             "Una ausencia en los extractos no demuestra que algo sea falso. Nunca inventes citas, nombres de tomo, párrafos ni hechos. " +
             "Para un problema de canon, cita el identificador E y una frase literal de ese extracto; si no hay evidencia literal, deja evidenceId y evidenceQuote en null y usa la categoría 'Dato de canon por confirmar'. " +
             "El campo paragraph debe ser el número D del bloque (1, 2, ...), no el número de párrafo impreso. La cita del borrador debe ser literal. " +
             "Responde únicamente con JSON válido, sin Markdown ni texto adicional, en este formato: " +
-            "{\"findings\":[{\"paragraph\":1,\"category\":\"Contradicción posible|Dato de canon por confirmar|Coherencia interna\",\"severity\":\"Alta|Media|Baja\",\"draftQuote\":\"cita literal\",\"explanation\":\"motivo breve\",\"evidenceId\":\"E1 o null\",\"evidenceQuote\":\"cita literal del tomo o null\",\"suggestion\":\"qué revisar\"}]}\n\n" +
-            "BORRADOR:\n" + draft + "\n\nEXTRACTOS DE LOS TOMOS:\n" + sources;
+            "{\"findings\":[{\"paragraph\":1,\"category\":\"Contradicción posible|Desviación del plan|Dato de canon por confirmar|Continuidad cronológica\",\"severity\":\"Alta|Media|Baja\",\"draftQuote\":\"cita literal\",\"explanation\":\"motivo breve\",\"evidenceId\":\"E1 o null\",\"evidenceQuote\":\"cita literal de la fuente o null\",\"suggestion\":\"qué revisar\"}]}\n\n" +
+            "CONTEXTO ANTERIOR EN ORDEN:\n" + previous + "\n\nBORRADOR ACTUAL:\n" + draft
+            + "\n\nEXTRACTOS DE TOMOS Y PLANES:\n" + sources;
     }
 
-    private static string BuildLivePrompt(DraftParagraph paragraph, IReadOnlyList<EvidenceExcerpt> evidence)
+    private static string BuildLivePrompt(
+        DraftParagraph paragraph,
+        IReadOnlyList<string> previousParagraphs,
+        IReadOnlyList<EvidenceExcerpt> evidence)
     {
         var sources = evidence.Count == 0
             ? "No se recuperaron extractos relevantes de los tomos."
             : string.Join("\n", evidence.Select(item =>
-                $"{item.Id} | {item.Segment.DocumentName} | {item.Segment.Locator}: {item.Text}"));
+                $"{item.Id} | {DocumentTypeLabel(item.Segment.DocumentType)} · {item.Segment.DocumentName} | {item.Segment.Locator}: {item.Text}"));
+
+        var previous = previousParagraphs.Count == 0
+            ? "No hay párrafos anteriores disponibles."
+            : string.Join("\n", previousParagraphs.Select((text, index) => $"Anterior {index + 1}: {TrimContext(text, 240)}"));
 
         return "/no_think\n" +
-            "Revisa este párrafo del borrador contra los extractos disponibles de los tomos. " +
-            "Clasifica como 'compatible' si no contradice el canon conocido; no exijas que las acciones o diálogos nuevos ya aparezcan en los tomos. " +
-            "Clasifica como 'por_confirmar' si introduce un dato importante sobre personajes, lugares, relaciones o reglas del mundo que no puedes verificar en los extractos. " +
-            "Clasifica como 'contradiccion' solo si contradice claramente una cita literal de un tomo. " +
-            "'Por confirmar' significa que no se encontró respaldo, no que el texto esté mal. No inventes citas. Si hay contradicción, referencia E y copia evidencia literal; para los demás casos evidenceId y evidenceQuote son null. " +
-            "Responde solo JSON válido, sin Markdown: {\"status\":\"compatible|por_confirmar|contradiccion\",\"explanation\":\"motivo breve\",\"evidenceId\":\"E1 o null\",\"evidenceQuote\":\"cita literal o null\"}.\n\n" +
-            $"CAPÍTULO: {paragraph.ChapterTitle}\nPÁRRAFO: {paragraph.Text}\n\nEXTRACTOS:\n{sources}";
+            "Revisa el párrafo actual en el orden cronológico del borrador, los anteriores, el canon de los tomos y el plan de este capítulo. " +
+            "Clasifica como 'compatible' si no detectas contradicción ni desviación clara del plan; no exijas que las acciones o diálogos nuevos ya aparezcan en los tomos. " +
+            "Usa 'por_confirmar' con cautela, solo para un dato importante que el lector entendería como un hecho del canon y cuya veracidad no se puede comprobar; la falta de una coincidencia literal o de respaldo en los extractos no basta por sí sola para marcarlo. " +
+            "Clasifica como 'contradiccion' solo si contradice claramente una cita literal de un tomo, como 'desviacion_plan' si contradice claramente un punto del plan, y como 'cronologia' si el orden temporal no encaja. " +
+            "'Por confirmar' significa que no se encontró respaldo, no que el texto esté mal. No marques en rojo datos creativos nuevos ni el avance normal de la historia. No inventes citas ni hechos. Para contradicción o desviación, referencia E y copia evidencia literal; para los demás casos evidenceId y evidenceQuote son null. " +
+            "Incluye una suggestion breve, específica y útil para el autor: explica qué dato, orden temporal o punto del plan debería aclarar o ajustar. Cuando la evidencia lo permita, indica una dirección narrativa o una frase de ejemplo apoyada en ella; nunca decidas el argumento por el autor ni inventes datos. En compatible, sugiere cómo puede seguir avanzando sin contradecir lo establecido. " +
+            "Responde solo JSON válido, sin Markdown: {\"status\":\"compatible|por_confirmar|contradiccion|desviacion_plan|cronologia\",\"explanation\":\"motivo breve\",\"evidenceId\":\"E1 o null\",\"evidenceQuote\":\"cita literal o null\",\"suggestion\":\"orientación concreta para revisar o continuar\"}.\n\n" +
+            $"CAPÍTULO: {paragraph.ChapterTitle}\nPÁRRAFOS ANTERIORES:\n{previous}\n\nPÁRRAFO ACTUAL:\n{paragraph.Text}\n\nTOMOS Y PLAN DE CAPÍTULO:\n{sources}";
     }
 
     private static LiveContinuityResult ParseLiveResult(
@@ -333,7 +407,8 @@ public sealed class ContinuityAnalyzer(OllamaLocalAiClient localAiClient)
         if (jsonStart < 0 || jsonEnd <= jsonStart)
         {
             return new LiveContinuityResult("Por confirmar",
-                "No se pudo interpretar la respuesta del modelo; vuelve a revisar el párrafo.", null, null, null);
+                "No se pudo interpretar la respuesta del modelo; vuelve a revisar el párrafo.", null, null, null, null,
+                "Revisa manualmente el párrafo con el plan del capítulo y los tomos; el auditor no pudo generar una orientación confiable.");
         }
 
         try
@@ -345,6 +420,8 @@ public sealed class ContinuityAnalyzer(OllamaLocalAiClient localAiClient)
             {
                 "compatible" => "Compatible",
                 "contradiccion" or "contradicción" => "Contradicción posible",
+                "desviacion_plan" or "desviación_plan" => "Desviación del plan",
+                "cronologia" => "Continuidad cronológica",
                 _ => "Por confirmar"
             };
             var sourceId = GetString(root, "evidenceId");
@@ -352,7 +429,7 @@ public sealed class ContinuityAnalyzer(OllamaLocalAiClient localAiClient)
                 string.Equals(candidate.Id, sourceId, StringComparison.OrdinalIgnoreCase));
             var quote = GetString(root, "evidenceQuote");
 
-            if (status == "Contradicción posible"
+            if ((status is "Contradicción posible" or "Desviación del plan")
                 && (source is null || string.IsNullOrWhiteSpace(quote)
                     || !source.Text.Contains(quote, StringComparison.OrdinalIgnoreCase)))
             {
@@ -361,17 +438,29 @@ public sealed class ContinuityAnalyzer(OllamaLocalAiClient localAiClient)
                 quote = string.Empty;
             }
 
+            var explanation = GetString(root, "explanation");
+            var suggestion = GetString(root, "suggestion");
+            if (string.IsNullOrWhiteSpace(suggestion))
+            {
+                suggestion = status == "Compatible"
+                    ? "Puedes continuar la escena y mantener presentes los hechos ya establecidos."
+                    : "Comprueba el punto señalado con el plan y la cita de referencia antes de cambiar el texto.";
+            }
+
             return new LiveContinuityResult(
                 status,
-                GetString(root, "explanation"),
+                explanation,
+                source?.Segment.DocumentType,
                 source?.Segment.DocumentName,
                 source?.Segment.Locator,
-                source is null ? null : quote);
+                source is null ? null : quote,
+                suggestion);
         }
         catch (JsonException)
         {
             return new LiveContinuityResult("Por confirmar",
-                "La respuesta no llegó en el formato esperado; vuelve a revisar el párrafo.", null, null, null);
+                "La respuesta no llegó en el formato esperado; vuelve a revisar el párrafo.", null, null, null, null,
+                "Vuelve a ejecutar la revisión o comprueba manualmente este párrafo contra el plan y los tomos.");
         }
     }
 
@@ -422,7 +511,7 @@ public sealed class ContinuityAnalyzer(OllamaLocalAiClient localAiClient)
                 if (source is not null && (string.IsNullOrWhiteSpace(evidenceQuote)
                     || !source.Text.Contains(evidenceQuote, StringComparison.OrdinalIgnoreCase)))
                 {
-                    if (category == "Contradicción posible")
+                    if (category is "Contradicción posible" or "Desviación del plan")
                     {
                         continue;
                     }
@@ -431,7 +520,7 @@ public sealed class ContinuityAnalyzer(OllamaLocalAiClient localAiClient)
                     evidenceQuote = string.Empty;
                 }
 
-                if (category == "Contradicción posible" && source is null)
+                if ((category is "Contradicción posible" or "Desviación del plan") && source is null)
                 {
                     continue;
                 }
@@ -443,6 +532,7 @@ public sealed class ContinuityAnalyzer(OllamaLocalAiClient localAiClient)
                     NormalizeSeverity(GetString(item, "severity")),
                     quote,
                     GetString(item, "explanation"),
+                    source?.Segment.DocumentType,
                     source?.Segment.DocumentName,
                     source?.Segment.Locator,
                     source is null ? null : evidenceQuote,
@@ -459,6 +549,17 @@ public sealed class ContinuityAnalyzer(OllamaLocalAiClient localAiClient)
 
     private static string NormalizeCategory(string value)
     {
+        if (value.Contains("plan", StringComparison.OrdinalIgnoreCase)
+            || value.Contains("desvi", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Desviación del plan";
+        }
+
+        if (value.Contains("cronolog", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Continuidad cronológica";
+        }
+
         if (value.Contains("contradic", StringComparison.OrdinalIgnoreCase))
         {
             return "Contradicción posible";
@@ -466,7 +567,7 @@ public sealed class ContinuityAnalyzer(OllamaLocalAiClient localAiClient)
 
         if (value.Contains("coher", StringComparison.OrdinalIgnoreCase))
         {
-            return "Coherencia interna";
+            return "Continuidad cronológica";
         }
 
         return "Dato de canon por confirmar";
@@ -480,6 +581,16 @@ public sealed class ContinuityAnalyzer(OllamaLocalAiClient localAiClient)
             "baja" => "Baja",
             _ => "Media"
         };
+    }
+
+    private static string DocumentTypeLabel(string documentType)
+    {
+        return documentType == "ChapterPlan" ? "Plan del capítulo" : "Tomo de canon";
+    }
+
+    private static string TrimContext(string text, int maxLength)
+    {
+        return text.Length <= maxLength ? text : "…" + text[^maxLength..];
     }
 
     private static string GetString(JsonElement item, string propertyName)
